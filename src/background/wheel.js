@@ -30,7 +30,7 @@ async function wheelReady(inspectOnly=false){
   if(open&&button&&!opened&&!inspectOnly&&!button.getClientRects().length){
    opened=true;realClick(open);
   }
-  if(open&&inspectOnly)return 'ready';
+  if(open&&inspectOnly&&button&&!button.disabled&&!button.classList.contains('disabled'))return 'ready';
   return null;
  },wait,12000,500);
  if(state)return state;
@@ -45,15 +45,29 @@ async function spin(){
  const label=()=>results?.querySelector('h4 span:last-child')?.textContent.trim();
  if(!button||!results||label()||button.disabled||button.classList.contains('disabled')||
     !button.getClientRects().length||!/^spin$/i.test(button.innerText.trim()))return {skipped:true};
+ // IndieGala writes the label immediately, before the 5 s Web Animation.
+ // Minimized tabs can suspend that animation indefinitely. Wait for the
+ // site's own request to finish before closing this tab, never send it here.
+ const start=globalThis.performance?.now();
+ const receipt=()=>globalThis.performance?.getEntriesByType('resource').find(entry=>
+  entry.startTime>=start&&entry.name===wheelSite+'/ajax/fortune-wheel-redeem'&&entry.responseEnd>0);
  realClick(button);
- // A filled but still hidden label is not a successfully displayed result.
- const shown=await pollFor(()=>{
-  if(globalThis.felGoodStopped)return 'stopped';
-  return results.isConnected&&results.getClientRects().length&&
-   !results.classList.contains('display-none')&&!results.classList.contains('opacity-0')&&label();
- },wait,22000,500);
- if(!shown||shown==='stopped')return null;
- return {label:shown.slice(0,140)};
+ const result=await pollFor(()=>{
+  if(globalThis.felGoodStopped)return {stopped:true};
+  if(!results.isConnected||!label())return null;
+  const request=receipt();
+  if(request?.responseStatus>=400)return {rejected:true};
+  const shown=results.getClientRects().length&&!results.classList.contains('display-none')&&!results.classList.contains('opacity-0');
+  const selected=button.classList.contains('selected')&&button.classList.contains('disabled');
+  if(shown||selected&&request)return {label:label().slice(0,140)};
+  return null;
+ },wait,10000,500);
+ if(result)return result.stopped?null:result;
+ // Resource Timing is not always available. A new label plus a submitted
+ // button is only a candidate. A fresh store visit must still confirm it.
+ if(results.isConnected&&label()&&button.classList.contains('selected')&&button.classList.contains('disabled'))
+  return {label:label().slice(0,140)};
+ return null;
 }
 async function giftKeys(url,password){
  if(location.href!==url||!validGift(url))return [];
@@ -146,7 +160,7 @@ async function openGift(gift,id){
  await clearPending(id);
 }
 async function wheelStatus(status){
- const wheelIssue=['unknown','unconfirmed','login','permission','gift'].includes(status);
+ const wheelIssue=['unknown','unconfirmed','login','permission','gift','rejected'].includes(status);
  await local.set({wheelCheck:{status,time:Date.now()},wheelIssue});
 }
 async function checkWheel(){
@@ -161,8 +175,33 @@ async function checkWheel(){
  const library=()=>background(giftLibrary,run=>run(giftList)).catch(()=>null);
  const verify=()=>background(home,run=>run(wheelReady,[true])).catch(()=>'unknown');
  let attempt=wheelAttempt?.day===day?wheelAttempt:null;
+ const unavailable=async()=>{
+  if(!attempt.spent){
+   attempt.spent=true;
+   await local.set({wheelAttempt:attempt});
+  }
+  return wheelStatus('spent');
+ };
  let before=null;
+ let retry=false;
+ let verified=false;
  try{
+  if(attempt){
+   // 1.1 could save the attempt without its label when the animation froze.
+   // Recheck even those attempts. An unavailable wheel cannot tell us a prize.
+   const state=await verify();
+   if(!await active())return;
+   if(state==='login')return wheelStatus('login');
+   if(state==='cooldown'){
+    if(!attempt.label)return unavailable();
+    verified=true;
+   }else if(state==='ready'&&!attempt.spent&&!attempt.label&&!attempt.retry&&Date.now()-attempt.time>=120000){
+    // Only retry a missing label once, after this independent ready check
+    // and another ready button on a separate visit below.
+    attempt=null;
+    retry=true;
+   }else return wheelStatus(attempt.spent?'spent':'unconfirmed');
+  }
   if(!attempt){
    before=await library();
    if(!await active())return;
@@ -170,31 +209,42 @@ async function checkWheel(){
     const state=await run(wheelReady);
     if(state!=='ready')return {status:state||'unknown'};
     if(!await active()||!await chrome.permissions.contains(accessFor('Wheel')))return {status:'stopped'};
-    // Reserve the attempt across service-worker restarts, independently of
-    // success. Never repeat a click whose outcome is unknown.
-    attempt={day,time:Date.now()};
+    // Reserve before clicking so a worker restart cannot immediately replay it.
+    attempt={day,time:Date.now(),retry};
     await local.set({wheelAttempt:attempt});
+    const release=async()=>{
+     if(retry){
+      attempt=wheelAttempt;
+      await local.set({wheelAttempt:attempt});
+     }else{
+      await local.remove('wheelAttempt');attempt=null;
+     }
+    };
     if(!await active()){
-     await local.remove('wheelAttempt');return {status:'stopped'};
+     await release();return {status:'stopped'};
     }
     const prize=await run(spin);
     if(prize?.skipped){
-     await local.remove('wheelAttempt');attempt=null;
-     return {status:'unknown'};
+     await release();return {status:'unknown'};
     }
-    if(typeof prize?.label!=='string'||!prize.label.trim())return {status:'unconfirmed'};
+    if(prize?.rejected)return {status:'rejected'};
+    if(typeof prize?.label!=='string'||!prize.label.trim())return {status:'missing'};
     attempt.label=prize.label.trim().slice(0,140);
     await local.set({wheelAttempt:attempt});
     return {status:'result'};
    });
    if(result?.status==='login')await recordSession('IndieGala',false);
    if(result?.status==='stopped')return;
-   if(result?.status!=='result')return wheelStatus(result?.status||'unknown');
+   if(!['result','missing'].includes(result?.status))return wheelStatus(result?.status||'unknown');
   }
   // The site can display an animation even after an unsuccessful request.
   // Require a second visit showing that the ready link has been consumed.
-  if(!attempt?.label||!await active()||await verify()!=='cooldown')return wheelStatus('unconfirmed');
   if(!await active())return;
+  const state=verified?'cooldown':await verify();
+  if(!await active())return;
+  if(state==='login')return wheelStatus('login');
+  if(state!=='cooldown')return wheelStatus('unconfirmed');
+  if(!attempt.label)return unavailable();
   const {label,time:wonAt}=attempt;
   const prize={label,wonAt,confirmed:true};
   const {wheelHistory}=await local.get({wheelHistory:[]});

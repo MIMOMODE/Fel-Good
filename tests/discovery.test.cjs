@@ -39,9 +39,13 @@ const xml='<feed xmlns="x"><entry><title>Steam (Game, PC) - Test Game</title><li
  assert.equal((await c.epicSales()).length,0);
  c.fetch=async()=>new Response('A'.repeat(524289));
  await assert.rejects(c.readSmall('x'));
- let opens=0;c.discover=async()=>[games[0]];c.claim=async()=>{opens++;return 'owned'};
- await c.scan('Steam');await c.scan('Steam');assert.equal(opens,1);
- await c.scan('Steam',[],true);assert.equal(opens,2);
+ let opens=0;c.discover=async()=>[{...games[0]}];c.claim=async()=>{opens++;return 'owned'};
+ await c.scan('GOG');await c.scan('GOG');assert.equal(opens,1);
+ await c.scan('GOG',[],true);assert.equal(opens,2);
+ let reads=0;
+ c.steamLibrary=async()=>new Set(++reads===2?[42]:[]);
+ await c.scan('Steam');await c.scan('Steam');assert.equal(opens,3);
+ await c.scan('Steam',[],true);assert.equal(opens,4);assert.equal(reads,3);
 
  console.log('OK: deduplication, cache, source outage, invalid URLs, trials, DLC, prices, ownership and manual refresh.');
 })();

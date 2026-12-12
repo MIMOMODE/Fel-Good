@@ -194,6 +194,6 @@ function epicStep(key,end,phase,fromFeed=false,title='',bundle=false){
 
 function parseSteamOwnedApps(data) {
     const owned = data?.rgOwnedApps;
-    if (!Array.isArray(owned) || !owned.every((id)=>typeof id === "number")) return null;
+    if (!Array.isArray(owned) || !owned.every(id=>Number.isSafeInteger(id)&&id>0)) return null;
     return new Set(owned);
 }

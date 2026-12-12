@@ -78,6 +78,7 @@ test('Steam gate chooses lifetime score, falls back to API, skips reviewless and
  c.request=async()=>new Response('No scores');
  c.readSmall=async()=>({success:1,query_summary:{total_positive:3,total_reviews:4}});
  assert.equal(await c.steamScore('25'),75);
+ c.steamLibrary=async()=>new Set();
  c.discover=async()=>[1,2,3,4].map(i=>({key:String(i),title:'Test '+i}));
  const seen=[];
  c.steamScore=async key=>{if(key==='4')throw Error('offline');return [null,69,70,null][Number(key)]};
@@ -143,6 +144,11 @@ test('report preview is allow-listed and translations cover settings, pending st
  const report=c.diagnosticText({legacyEmail:'private',activity:[{started:1,states:[{shop:'Steam',result:'ok'},{shop:'Steam',result:'private'}]}],
   'Epic Games':{issues:[{title:'private',code:'price'},{code:'private'}]},'attente:1':{title:'private'}},null,'5');
  assert(!report.includes('private'));assert(report.includes('Steam ok'));assert(report.includes('price'));
+ const wheelReport=c.diagnosticText({activity:[{started:1,states:[{shop:'IndieGala',result:'ok'}]}],
+  wheelCheck:{status:'unconfirmed',time:2,label:'private'},aksCheck:{status:'private',time:3},
+  wheelAttempt:{label:'private'},wheelHistory:[{label:'private'}]},'IndieGala','1.1');
+ assert.match(wheelReport,/IndieGala ok[\s\S]*Roues[\s\S]*IndieGala unconfirmed/);
+ assert.doesNotMatch(wheelReport,/private|Allkeyshop/);
  const dictionaries=vm.runInContext('translations',c);assert.equal(Object.keys(dictionaries).length,10);
  for(const messages of Object.values(dictionaries)){
   for(const key of Object.keys(dictionaries.en))assert(messages[key],key);

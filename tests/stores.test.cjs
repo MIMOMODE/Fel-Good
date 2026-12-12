@@ -14,7 +14,7 @@ const env={MouseEvent:class{constructor(type){this.type=type}},URL,console,Abort
  if(u.includes('www.gog.com'))return answer(gog);
  if(u==='/giveaway/status')return answer({isClaimed:gogOwned});
  if(u==='/giveaway/claim'){gogOwned=true;return answer('{}')}
- if(u==='/dynamicstore/userdata/')return answer({rgOwnedApps:steam?[4]:[]});
+ if(u.endsWith('/dynamicstore/userdata/'))return answer({rgOwnedApps:steam?[4]:[7]});
  throw Error(u);
 }};
 const button=(innerText,click)=>({innerText,textContent:innerText,dispatchEvent:e=>{if(e.type==="click")click()},click,getAttribute:()=>'',getClientRects:()=>[1]});
@@ -55,6 +55,8 @@ vm.createContext(env);vm.runInContext(source('config')+'\n'+source('extras')+'\n
  assert.equal(env.epicList(catalog(epic),Date.parse('2100-01-01')).length,0);
  await env.check();assert.equal(count(),3);
  for(const s of ['Steam','GOG','Epic Games'])assert.match(data[s].text,/Déjà/);
+ // A different account must recheck the same Epic offer.
+ data['recheckAfter:Epic Games']=data['jeu:Epic Games:example'].claimed;
  order=false;got=false;steam=false;discount='-90%';modal.innerText='Total $9.99';
  await env.check();assert(!order&&!steam);assert.match(data.Steam.text,/vérifier/);
  assert.equal(data['Epic Games'].issues[0].reason,'Total gratuit non confirmé');

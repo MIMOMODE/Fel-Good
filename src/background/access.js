@@ -6,7 +6,7 @@ function queueAccess(task){
  accessQueue=job.catch(()=>{});
  return track(job);
 }
-const controls=[...stores,...Object.keys(flagStore),...primeOptions.map(k=>'prime-'+k),'loot','radar'];
+const controls=[...stores,...Object.keys(flagStore),...primeOptions.map(k=>'prime-'+k),'loot','radar','aksSpin'];
 const accessPrefs=()=>local.get({...defaults,loot:false,extraFeeds:true});
 function switchedOn(key,prefs){
  if(stores.includes(key))return prefs.enabled.includes(key);
@@ -28,6 +28,7 @@ async function saveSwitch(key,on,prefs){
   const chosen=selectedTargets(prefs);
   values={primeTargets:targets.filter(k=>k===key.slice(6)?on:chosen.includes(k))};
  }else if(key==='loot')values={loot:on,discovery:null};
+ else if(key==='aksSpin'&&!on)values={aksSpin:false,aksCheck:null};
  else if(key==='wheel'&&!on)values={wheel:false,steamKeys:false,wheelIssue:false};
  else values={[key]:on};
  await local.set(values);

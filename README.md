@@ -44,7 +44,7 @@ A typical setup is to leave Epic Games and GOG on, set Steam’s minimum rating 
 
 | Settings | History |
 | --- | --- |
-| ![Steam rating and Epic mobile options](docs/screenshots/settings.png) | ![Claim history filtered by store or game title](docs/screenshots/history.png) |
+| ![Steam rating, free DLC and Epic mobile options](docs/screenshots/settings.png) | ![Claim history filtered by store or game title](docs/screenshots/history.png) |
 
 The screenshots use sample games and sign-in states. **History** records confirmed additions. A game you already owned won’t appear there as a new claim.
 
@@ -52,7 +52,7 @@ The screenshots use sample games and sign-in states. **History** records confirm
 
 | Store | What to expect |
 | --- | --- |
-| Steam | Free-to-keep promotions. The optional rating filter uses the percentage of positive reviews. |
+| Steam | Free-to-keep games and optional DLC. The minimum rating applies to games only. |
 | Epic Games | Weekly giveaways, limited 100% discounts and optional Android and iOS offers. iOS availability depends on region. |
 | GOG | Giveaways from the official store. |
 | IndieGala | Freebies and an optional daily wheel spin. Enabling automatic Steam key redemption also authorizes acceptance of the Steam Subscriber Agreement for that step. |
@@ -61,18 +61,32 @@ The screenshots use sample games and sign-in states. **History** records confirm
 
 Check which account is active before enabling automatic code redemption. Some codes can be used only once. Legacy Games uses the email address you enter in Settings. Leave it empty to handle that step yourself.
 
+## Steam DLC and repeat checks
+
+Turn on **Settings → Steam → Claim free DLC** to include add-ons in manual and scheduled collections. This option is off by default. Fel Good claims DLC only when it’s free to keep and you own the base game on Steam. Radar shows which DLC needs a base game. History lists each new DLC after Steam confirms it.
+
+When Steam returns offers, Fel Good checks their app IDs against your current library before looking up ratings or opening product tabs. If the library is unavailable, it skips those offers until the next check. The full library stays in memory during the scan.
+
+Epic Games and IndieGala use confirmed claims saved in this browser profile. If you switch accounts without signing out, turn the store off and back on in **Collect** to recheck its offers. This keeps your history.
+
 ## Daily wheels
 
-Open **Wheels** at the bottom of Collect. For IndieGala, switch on the store in Collect and the wheel in Settings. The next collection will check for a spin. **Check & spin** runs just the wheel and handles any resulting gift using your existing Steam key preferences.
+**Collect** lists games first, then **Wheels**. **Claim now** and scheduled collections check both sections. **History** keeps the wheel log separate from the game count. An “IndieGala ok” entry in the game diagnostics describes the store check only.
 
-Fel Good keeps the last seven confirmed prizes. It looks for a visible result, then revisits IndieGala to check that the spin is no longer available. If the result is uncertain, check your IndieGala account. Fel Good avoids a second attempt that day.
+**IndieGala.** Enable the store and its wheel in Collect. Fel Good reads the result even if the animation pauses in a minimized window. It saves a prize only when IndieGala supplies a new prize label and a second visit shows the spin is gone. **Check & spin** runs the wheel by itself and uses your existing Steam key preferences.
 
-For Allkeyshop, **Open wheel** takes you to the [official reward page](https://www.allkeyshop.com/blog/reward-program/). Spin there, then choose **Mark as spun** in Fel Good. The optional reminder dot resets at local midnight. This is your own checklist. Fel Good never reads your Allkeyshop account or spends points. [Allkeyshop’s program rules](https://www.allkeyshop.com/blog/terms-of-service/) prohibit automated spins.
+If you see a pending result, click **Refresh**. A missing label can trigger one retry after two minutes if two fresh visits both show an available spin. If the wheel is already unavailable, Fel Good cannot reconstruct the prize. Check your IndieGala library.
+
+**Allkeyshop.** [Allkeyshop’s rules](https://www.allkeyshop.com/blog/terms-of-service/) prohibit reward bots. Automation can cost you points, prizes or your account. This feature is off by default. The old read-only setting does not opt you in.
+
+Once you enable Allkeyshop, Fel Good uses your signed-in session on the [rewards page](https://www.allkeyshop.com/blog/reward-program/). It attempts one spin per local calendar day, even when the wheel shows only “Spin”. It skips explicit charges. An unlabelled spin might still cost points, especially if you played elsewhere.
+
+Fel Good saves the attempt in your browser profile before clicking. Restarting the browser or receiving no result won’t trigger a second attempt that day. A signed-out or locked wheel leaves the attempt available for the next collection. A recorded spin does not confirm a prize.
 
 <details>
 <summary>See the Wheels panel with an example prize</summary>
 
-![IndieGala result and a manual Allkeyshop reminder with demonstration data](docs/screenshots/wheels.png)
+![IndieGala result and an observed Allkeyshop spin with demonstration data](docs/screenshots/wheels.png)
 
 </details>
 

@@ -1,6 +1,7 @@
 const optional={
   Mobile:['egs-platform-service.store.epicgames.com'],
   Wheel:['www.indiegala.com'],
+  Allkeyshop:['www.allkeyshop.com'],
   Legacy:['promo.legacygames.com','legacygames.com'],
   Loot:['feed.eikowagenknecht.com'],
   "IndieGala": [
@@ -30,7 +31,7 @@ const optional={
 const stores=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft'];
 const defaults={
  enabled:stores.slice(0,3),hours:6,autoClaim:true,dailyHour:null,checkOnStartup:true,
- steamMinimum:null,epicSalesOn:true,android:false,ios:false,wheel:false,steamKeys:false,
+ steamMinimum:null,steamDlc:false,epicSalesOn:true,android:false,ios:false,wheel:false,aksSpin:false,steamKeys:false,
  primeTargets:null,legacyEmail:'',interactiveEpic:false
 };
 const targets=['AmazonGames','Epic','GOG','Windows','Legacy'];
@@ -45,10 +46,10 @@ function selectedTargets(data){
 // The switches in Collecte govern automatic actions. Keep opt-ins separate so
 // that re-enabling a shop can restore preferences without creating new ones.
 const primeOptions=targets.filter(key=>key!=='Windows');
-const flagStore={epicSalesOn:'Epic Games',android:'Epic Games',ios:'Epic Games',interactiveEpic:'Epic Games',wheel:'IndieGala',steamKeys:'IndieGala'};
+const flagStore={steamDlc:'Steam',epicSalesOn:'Epic Games',android:'Epic Games',ios:'Epic Games',interactiveEpic:'Epic Games',wheel:'IndieGala',steamKeys:'IndieGala'};
 const accessGroup={
  IndieGala:'IndieGala','Prime Gaming':'Prime Gaming',Microsoft:'Microsoft',
- android:'Mobile',ios:'Mobile',wheel:'Wheel','prime-Legacy':'Legacy',loot:'Loot',radar:'Radar'
+ android:'Mobile',ios:'Mobile',wheel:'Wheel',aksSpin:'Allkeyshop','prime-Legacy':'Legacy',loot:'Loot',radar:'Radar'
 };
 function canUseOption(key,prefs){
  const active=shop=>prefs.enabled.includes(shop);
@@ -65,6 +66,7 @@ function activeTargets(prefs){
 }
 const legacySite='https://promo.legacygames.com';
 const wheelSite='https://www.indiegala.com';
+const rewardsPage='https://www.allkeyshop.com/blog/reward-program/';
 const steamRegister='https://store.steampowered.com/account/registerkey';
 const validEmail=s=>typeof s==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 function legacyPage(url){
@@ -90,6 +92,56 @@ function readSteamLoginState(doc=document){
  if(doc.querySelector('#account_pulldown')||header?.querySelector('.user_avatar, a[href*="/account/"]'))return true;
  if(header?.querySelector('a[href*="/login"]'))return false;
  return null;
+}
+
+// Never insert a store response into an extension document. Inspect only
+// identifiers and classes in static tags, ignoring scripts and event attributes.
+function headerSessionFromText(shop,html){
+ const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+ let header=false,login=false,user=false;
+ for(const [tag] of markup.matchAll(/<[a-z][\w:-]*(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi)){
+  const attrs=Object.create(null);
+  for(const [,name,double,single,bare] of tag.matchAll(/\s+([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)){
+   attrs[name.toLowerCase()]=double??single??bare;
+  }
+  const classes=(attrs.class||'').split(/\s+/);
+  if(shop==='Steam'){
+   if(attrs.id==='account_pulldown')return true;
+   if(attrs.id==='global_actions')header=true;
+   if(header&&/^<a\b/i.test(tag)){
+    if(/^(?:https:\/\/store\.steampowered\.com)?\/login(?:[/?#]|$)/i.test(attrs.href))login=true;
+   }
+   if(header&&attrs.id==='global_header_menu')break;
+  }else if(shop==='IndieGala'){
+   if(classes.includes('header-top-user'))user=true;
+   if(classes.includes('header-top-notlogged'))return false;
+  }
+ }
+ if(shop==='Steam')return login?false:null;
+ return user?true:null;
+}
+async function publicHeaderSession(shop,signal=AbortSignal.timeout(5500)){
+ const url={
+  Steam:'https://store.steampowered.com/search/?maxprice=free&specials=1',
+  GOG:'https://www.gog.com/userData.json',
+  IndieGala:storePages.IndieGala
+ }[shop];
+ if(!url)return null;
+ const response=await fetch(url,{credentials:'include',cache:'no-store',redirect:'error',signal});
+ if(!response.ok)return null;
+ if(shop==='GOG')return (await response.json()).isLoggedIn;
+ if(shop!=='Steam'||!response.body?.getReader)return headerSessionFromText(shop,await response.text());
+ const reader=response.body.getReader(),decoder=new TextDecoder();
+ let html='';
+ try{
+  while(html.length<262144){
+   const {done,value}=await reader.read();
+   if(done)break;
+   html+=decoder.decode(value,{stream:true});
+   if(html.includes('id="global_actions"')&&(html.includes('id="language_pulldown"')||html.includes('id="account_pulldown"')))break;
+  }
+ }finally{void reader.cancel().catch(()=>{})}
+ return headerSessionFromText(shop,html);
 }
 
 const sessionKey=shop=>shop==='Steam'?'steamSession':'session:'+shop;

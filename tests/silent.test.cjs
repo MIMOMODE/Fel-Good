@@ -24,6 +24,7 @@ const reply=x=>({ok:true,text:async()=>x,json:async()=>x});
  const game={title,key:'12',url:'https://store.steampowered.com/app/12/?l=english'};
  ctx.fetch=async (url,init)=>{
   assert.equal(init.credentials,'include');assert.equal(init.redirect,'error');
+  if(url.includes('/search/?'))return reply('<div id="account_pulldown"></div>');
   if(url.endsWith('/dynamicstore/userdata/'))return reply({rgOwnedApps:steam?[12]:[]});
   if(url.includes('/api/appdetails'))return reply({12:{data:app}});
   if(url.includes('/app/12/'))return reply('<div id="account_pulldown"><input name="sessionid" value="test"></div>');

@@ -48,10 +48,41 @@ async function silentGog(){
  if(result!=='claimed')return 'blocked';
  try{return await status()===true?'claimed':'blocked'}catch{return 'blocked'}
 }
-function steamPackage(app,key){
- if(!app||String(app.steam_appid)!==key||app.type!=='game'||!isFullGame(app.name))return null;
+const steamOrigin='https://store.steampowered.com';
+async function steamOwnedApps(){
+ const response=await storeFetch(steamOrigin+'/dynamicstore/userdata/');
+ return parseSteamOwnedApps(await response.json());
+}
+// The public endpoint also returns an empty list when signed out.
+async function steamLibrary(){
+ try{
+  const apps=await steamOwnedApps();
+  if(!apps||apps.size)return apps;
+  const signedIn=await publicHeaderSession('Steam',scanTimeout(5500));
+  return signedIn===true?apps:signedIn;
+ }catch{return null}
+}
+async function steamDetails(key){
+ if(!/^[1-9]\d{0,9}$/.test(key))return null;
+ const data=await (await storeFetch(steamOrigin+'/api/appdetails?appids='+key+'&filters=basic,packages,price_overview&l=english')).json();
+ return data[key]?.data;
+}
+function steamBaseId(app,key){
+ const id=String(app?.fullgame?.appid);
+ if(app?.type!=='dlc'||String(app.steam_appid)!==key||id===key||!/^[1-9]\d{0,9}$/.test(id))return null;
+ return Number(id);
+}
+function steamPackage(app,key,dlc=false){
+ if(!app||String(app.steam_appid)!==key)return null;
  const price=app.price_overview;
- if(price&&(price.final!==0||price.initial<=0||price.discount_percent!==100))return null;
+ if(dlc){
+  if(!steamBaseId(app,key)||!isSteamDlc(app.name)||app.is_free!==true)return null;
+  // Steam can quote a separate paid edition in "final" alongside the free license.
+  if(!(price?.initial>0)||price.discount_percent!==100||!(price.final===0||price.final_formatted==='Free'))return null;
+ }else{
+  if(app.type!=='game'||!isFullGame(app.name))return null;
+  if(price&&(price.final!==0||price.initial<=0||price.discount_percent!==100))return null;
+ }
  for(const group of app.package_groups||[]){
   for(const sub of group.subs||[]){
    if(Number.isSafeInteger(sub.packageid)&&sub.packageid>0&&sub.price_in_cents_with_discount===0&&
@@ -60,46 +91,53 @@ function steamPackage(app,key){
  }
  return null;
 }
-async function silentSteam(game){
- const key=game.key;
+async function silentSteam(game,library){
+ const {key,dlc}=game;
  if(!/^[1-9]\d{0,9}$/.test(key))return 'blocked';
- const origin='https://store.steampowered.com';
- const owned=async()=>parseSteamOwnedApps(await (await storeFetch(origin+'/dynamicstore/userdata/')).json());
- const library=await owned();
- if(!library)return 'fallback';
+ if(library===undefined)library=await steamLibrary();
+ if(!library)return library===false?'login':'blocked';
  if(library.has(Number(key)))return 'owned';
- const details=await (await storeFetch(origin+'/api/appdetails?appids='+key+'&filters=basic,packages,price_overview&l=english')).json();
- const app=details[key]?.data;
- if(!app)return 'fallback';
- if(app.type!=='game'||app.price_overview?.final>0)return 'blocked';
- const pkg=steamPackage(app,key);
- if(!pkg)return 'fallback';
+ const origin=steamOrigin;
+ const app=await steamDetails(key).catch(()=>null);
+ if(dlc){
+  const base=steamBaseId(app,key);
+  if(!base)return 'blocked';
+  if(!library.has(base))return 'missing-base';
+ }else{
+  if(!app)return 'fallback';
+  if(app.type!=='game'||String(app.steam_appid)!==key||!isFullGame(app.name)||app.price_overview?.final>0)return 'blocked';
+ }
+ const pkg=steamPackage(app,key,dlc);
+ if(!pkg)return dlc?'blocked':'fallback';
  const html=await (await storeFetch(origin+'/app/'+key+'/?l=english')).text();
- if(!/id=["']account_pulldown["']/i.test(html))return 'fallback';
+ const signedIn=headerSessionFromText('Steam',html);
+ if(!signedIn)return signedIn===false?'login':'blocked';
  const field=html.match(/<input\b[^>]*\bname=["']sessionid["'][^>]*>/i)?.[0];
  const sessionid=field?.match(/\bvalue=["']([a-z0-9]+)["']/i)?.[1]||html.match(/\bg_sessionID\s*=\s*["']([a-z0-9]+)["']/i)?.[1];
  if(!sessionid)return 'fallback';
- if(!await enabled('Steam')||game.end&&Date.now()>=game.end)return 'blocked';
+ if(!await eligible('Steam',game))return 'blocked';
  // Never retry an ambiguous submission or send anything to the shopping cart.
  try{
   const result=await fetch(origin+'/freelicense/addfreelicense/'+pkg,{
    method:'POST',credentials:'include',redirect:'error',cache:'no-store',
    body:new URLSearchParams({sessionid,ajax:'true'}),signal:AbortSignal.timeout(10000)
   });
-  if(result.status===401||result.status===403)return 'fallback';
+  if(result.status===401)return 'login';
   if(!result.ok)return 'blocked';
   for(const delay of [500,1800,3500]){
    await sleep(delay);
-   if((await owned())?.has(Number(key)))return 'claimed';
+   if((await steamOwnedApps())?.has(Number(key)))return 'claimed';
   }
  }catch{}
  return 'blocked';
 }
-async function directClaim(shop,game){
+async function directClaim(shop,game,library){
  try{
-  if(shop==='Steam')return await silentSteam(game);
+  if(shop==='Steam')return await silentSteam(game,library);
   if(shop==='GOG')return await silentGog();
   if(shop==='IndieGala')return await silentIndie(game);
- }catch{/* No write was attempted before a failed preflight. */}
+ }catch{
+  if(shop==='Steam')return 'blocked';
+ }
  return 'fallback';
 }

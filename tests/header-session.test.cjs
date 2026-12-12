@@ -1,7 +1,7 @@
 const script=require('./source.cjs');
 const assert=require('node:assert/strict'),vm=require('node:vm');
-const src=script('panel');
-const code=src.slice(src.indexOf('function headerSessionFromText'),src.indexOf('async function refreshSessions'));
+const src=script('config');
+const code=src.slice(src.indexOf('function headerSessionFromText'),src.indexOf('const sessionKey='));
 const context={AbortSignal,storePages:{IndieGala:'https://freebies.indiegala.com/'}};
 vm.runInNewContext(code,context);
 const read=context.headerSessionFromText;

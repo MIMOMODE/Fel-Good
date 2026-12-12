@@ -90,14 +90,22 @@ async function sources(enabled,force=false){
  await local.set({discovery:{time:Date.now(),key,games,failed}});
  return games;
 }
-async function steamSearch(){
- const payload=await readSmall(STEAM_GAMES_URL.replace('/search/?','/search/results/?')+'&json=1');
+function isSteamDlc(title){
+ return typeof title==='string'&&!!title.trim()&&!/\b(beta|demo|free weekend|trial|playtest|raffle|sweepstakes)\b/i.test(title);
+}
+async function steamSearch(dlc=false){
+ const url=new URL(STEAM_GAMES_URL);
+ url.pathname='/search/results/';
+ if(dlc)url.searchParams.set('category1','21');
+ url.searchParams.set('json','1');
+ const payload=await readSmall(url.href,{cache:'no-store'});
  if(!Array.isArray(payload?.items))throw Error('Steam search');
  const games=[];
  for(const item of payload.items){
   const key=item.logo?.match(/\/apps\/(\d+)\//)?.[1];
-  if(!key||!item.name)throw Error('Steam format');
-  if(isFullGame(item.name))games.push({...offerLink('Steam','https://store.steampowered.com/app/'+key+'/'),title:item.name,img:item.logo});
+  const route=offerLink('Steam','https://store.steampowered.com/app/'+key+'/');
+  if(!route||typeof item.name!=='string'||!item.name.trim())throw Error('Steam format');
+  if(dlc?isSteamDlc(item.name):isFullGame(item.name))games.push({...route,title:item.name,img:item.logo,dlc});
  }
  return games;
 }

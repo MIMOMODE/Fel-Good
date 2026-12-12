@@ -73,11 +73,16 @@ const categories=['',...shops,'Legacy Games','except-steam'].map(value=>{
 function matchesStore(game,value){
  return value==='except-steam'?game.shop!=='Steam':!value||game.shop===value;
 }
+function claimedLabel(entries){
+ const dlc=entries.filter(g=>g.dlc).length;
+ if(!dlc)return countLabel(entries.length);
+ return [entries.length>dlc?countLabel(entries.length-dlc):'',t('steamDlcAdded',{COUNT:dlc})].filter(Boolean).join(' · ');
+}
 function historyList(){
  const q=$('#search').value.toLocaleLowerCase().trim();
  const list=$('#list');list.replaceChildren();
  const selected=historyStore.value;
- const found=saved.filter(g=>(g.title+' '+g.shop).toLocaleLowerCase().includes(q));
+ const found=saved.filter(g=>(g.title+' '+g.shop+(g.dlc?' DLC':'')).toLocaleLowerCase().includes(q));
  for(const {option,value,label} of categories){
   option.textContent=(value==='except-steam'?textFor('except',label):value||textFor('all',label))+' ('+found.filter(g=>matchesStore(g,value)).length+')';
  }
@@ -95,7 +100,7 @@ function historyList(){
   logo(row,shops.indexOf(g.shop));
   const detail=el(row,'div');
   el(detail,'b',g.title);
-  el(detail,'small',g.shop+' · '+date(g.claimed)+' · '+time(g.claimed));
+  el(detail,'small',g.shop+(g.dlc?' · DLC':'')+' · '+date(g.claimed)+' · '+time(g.claimed));
  }
 }
 function tab(history,radar=false,options=false){
@@ -132,14 +137,14 @@ function showScan(data,busy,active){
    $('#cancel').disabled=true;
    return;
   }
-  scanState('busy',step?textFor('scheduleCheckLabel','Vérification')+' · '+step.shop:textFor('claimNowButtonBusy','Recherche…'),step);
+  scanState('busy',step?(step.wheelOnly?textFor('wheelTitle','Roues'):textFor('scheduleCheckLabel','Vérification'))+' · '+step.shop:textFor('claimNowButtonBusy','Recherche…'),step);
  }else if(!active.length){
   scanState('off',textFor('paused','Collecte en pause'));
  }else if(previousStep&&data.scanResult?.started===previousStep){
   const result=data.scanResult.result;
-  const added=saved.filter(g=>g.claimed>=previousStep).length;
-  const summary=added?countLabel(added):t('done');
-  scanState(result,result==='cancelled'?t('cancelled'):result==='error'?t('healthUnfinished'):result==='warning'?(added?summary+' · ':'')+t('healthAction'):summary);
+  const added=saved.filter(g=>g.claimed>=previousStep);
+  const summary=added.length?claimedLabel(added):t('done');
+  scanState(result,result==='cancelled'?t('cancelled'):result==='error'?t('healthUnfinished'):result==='warning'?(added.length?summary+' · ':'')+t('healthAction'):summary);
   previousStep=null;
   clearTimeout(finishTimer);
   finishTimer=setTimeout(()=>{finishTimer=0;render()},2700);
@@ -158,10 +163,10 @@ async function render(){
  const busy=data.running&&Date.now()-(data.scanStep?.time||data.running)<1200000;
  $('#hours').value=data.hours??6;
  $('#count').textContent=saved.length;
- showScan(data,busy,active);
+ showScan(data,busy,data.aksSpin?[...active,'Allkeyshop']:active);
  for(const [i,shop] of shops.entries()){
   const {input,status,row}=rows[i];input.checked=active.includes(shop);
-  const scanning=input.checked&&busy&&data.scanStep?.shop===shop;
+  const scanning=input.checked&&busy&&!data.scanStep?.wheelOnly&&data.scanStep?.shop===shop;
   row.dataset.scanning=!!scanning;
   const hint=['','','','Jeux gratuits','Prime existant requis','Codes Prime uniquement'][i];
   status.textContent=shop==='Microsoft'?(input.checked&&!active.includes('Prime Gaming')?'Activez aussi Prime Gaming':hint):input.checked?data[shop]?.text||'En attente':hint||'Désactivée';
@@ -316,55 +321,6 @@ async function loadOffers(resume=false){
  finally{load.disabled=false}
 }
 
-// Never insert a store response into an extension document. Inspect only
-// identifiers and classes in static tags, ignoring scripts and event attributes.
-function headerSessionFromText(shop,html){
- const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
- let header=false,login=false,user=false;
- for(const [tag] of markup.matchAll(/<[a-z][\w:-]*(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi)){
-  const attrs=Object.create(null);
-  for(const [,name,double,single,bare] of tag.matchAll(/\s+([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)){
-   attrs[name.toLowerCase()]=double??single??bare;
-  }
-  const classes=(attrs.class||'').split(/\s+/);
-  if(shop==='Steam'){
-   if(attrs.id==='account_pulldown')return true;
-   if(attrs.id==='global_actions')header=true;
-   if(header&&/^<a\b/i.test(tag)){
-    if(/^(?:https:\/\/store\.steampowered\.com)?\/login(?:[/?#]|$)/i.test(attrs.href))login=true;
-   }
-   if(header&&attrs.id==='global_header_menu')break;
-  }else if(shop==='IndieGala'){
-   if(classes.includes('header-top-user'))user=true;
-   if(classes.includes('header-top-notlogged'))return false;
-  }
- }
- if(shop==='Steam')return login?false:null;
- return user?true:null;
-}
-async function publicHeaderSession(shop){
- const url={
-  Steam:'https://store.steampowered.com/search/?maxprice=free&specials=1',
-  GOG:'https://www.gog.com/userData.json',
-  IndieGala:storePages.IndieGala
- }[shop];
- if(!url)return null;
- const response=await fetch(url,{credentials:'include',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5500)});
- if(!response.ok)return null;
- if(shop==='GOG')return (await response.json()).isLoggedIn;
- if(shop!=='Steam'||!response.body?.getReader)return headerSessionFromText(shop,await response.text());
- const reader=response.body.getReader(),decoder=new TextDecoder();
- let html='';
- try{
-  while(html.length<262144){
-   const {done,value}=await reader.read();
-   if(done)break;
-   html+=decoder.decode(value,{stream:true});
-   if(html.includes('id="global_actions"')&&(html.includes('id="language_pulldown"')||html.includes('id="account_pulldown"')))break;
-  }
- }finally{void reader.cancel().catch(()=>{})}
- return headerSessionFromText(shop,html);
-}
 async function refreshSessions(requested=shops){
  if(resetting)return;
  const epoch=sessionEpoch;

@@ -1,8 +1,8 @@
 // Fel Good • GPL-3.0
-importScripts('../config.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','access.js');
+importScripts('../config.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','allkeyshop.js','access.js');
 const local=chrome.storage.local;
 const shops=stores;
-let runId=0,stopping=false,currentShop=null,stepController;
+let runId=0,stopping=false,currentShop=null,currentWheel=null,stepController;
 const interrupted=()=>stepController?.signal.aborted===true;
 function scanTimeout(ms){
  const timeout=AbortSignal.timeout(ms);
@@ -180,6 +180,7 @@ async function background(url,task){
    if(current.status!=='complete'||current.pendingUrl)continue;
    if(new URL(current.url).origin!==new URL(url).origin&&!(lunaOrigin(new URL(url))&&lunaOrigin(new URL(current.url))))throw Error('Redirection');
    const shop=storeOf(url);
+   if(url===rewardsPage)return await task(run,target,handoff);
    const files=['src/config.js'];
    if(shop!=='Steam')files.push('src/stores/engine.js');
    if(['Steam','Epic Games','GOG'].includes(shop))files.push('src/stores/stores.js');
@@ -231,19 +232,34 @@ async function discover(shop,hints=[]){
  }
  if(shop==='Epic Games')return epicDiscover(hints);
  if(shop==='GOG')return gogList(await (await request(GOG_HOMEPAGE_URL)).text());
- const games=await steamSearch().catch(()=>null);
- if(games!==null)return steamHints(games,hints);
- const result=await background(STEAM_GAMES_URL,run=>run(steamList));
- if(!result)throw Error('Steam');
- if(result.login===null)throw Error('Session inconnue');
- await recordSession(shop,result.login);
- if(!result.login)return null;
- return steamHints(result.games,hints);
+ const {steamDlc}=await setting();
+ const [games,dlc]=await Promise.all([
+  steamSearch().catch(()=>null),
+  steamDlc?steamSearch(true).catch(()=>null):[]
+ ]);
+ let base=games;
+ if(!base){
+  const result=await background(STEAM_GAMES_URL,run=>run(steamList)).catch(()=>null);
+  if(!result&&!dlc?.length)throw Error('Steam');
+  if(result){
+   await recordSession(shop,result.login);
+   if(result.login===false)return null;
+   if(result.login===null&&!result.games?.length&&!dlc?.length)throw Error('Session inconnue');
+  }
+  base=result?.games;
+ }
+ const offers=await steamHints([...(base||[]),...(dlc||[])],hints);
+ // Process games first so a newly verified license can unlock a DLC in the same scan.
+ offers.sort((a,b)=>Number(!!a.dlc)-Number(!!b.dlc));
+ offers.failures=[...(!base?['Steam']:[]),...(!dlc?['Steam DLC']:[])];
+ return offers;
 }
-async function claim(shop,game){
- if(!await enabled(shop))return 'blocked';
- const direct=await directClaim(shop,game);
+async function claim(shop,game,library){
+ if(!await eligible(shop,game))return 'blocked';
+ if(game.owned)return 'owned';
+ const direct=await directClaim(shop,game,library);
  if(direct!=='fallback')return direct;
+ if(game.dlc||!await eligible(shop,game))return 'blocked';
  return background(game.url,async(run,target,handoff)=>{
   if(!await eligible(shop,game))return 'blocked';
   if(shop==='IndieGala')return run(indieClaim,[game]);
@@ -316,6 +332,7 @@ async function saveCatalog(shop,games){
  if(interrupted())return;
  const rows=(games.catalog||games).slice(0,250).map(g=>({
   key:g.key,title:g.title,shop,img:coverURL(g.img),url:g.link||g.url,end:g.end||null,start:g.start||null,
+  ...(g.dlc?{dlc:true,baseMissing:!!g.baseMissing}:{}),...(g.libraryUnknown?{libraryUnknown:true}:{}),
   upcoming:!!g.upcoming,mobile:g.mobile||null,owned:!!g.owned,kind:g.kind||null,score:g.score,filtered:g.filtered||false
  }));
  await local.set({['catalog:'+shop]:{time:Date.now(),rows,failures:games.failures||[]}});
@@ -323,6 +340,7 @@ async function saveCatalog(shop,games){
 async function eligible(shop,g){
  const prefs=await setting();
  if(interrupted()||!prefs.enabled.includes(shop)||g.upcoming||g.start>Date.now()||g.end&&g.end<=Date.now())return false;
+ if(shop==='Steam')return !g.dlc||prefs.steamDlc===true;
  if(shop==='Epic Games')return (!g.sale||prefs.epicSalesOn)&&(!g.mobile||prefs[g.mobile]);
  if(shop!=='Prime Gaming')return true;
  const t=g.kind==='internal'?'AmazonGames':g.kind;
@@ -330,6 +348,35 @@ async function eligible(shop,g){
  if(t==='Windows')return prefs.enabled.includes('Microsoft')&&chrome.permissions.contains(accessFor('Microsoft'));
  if(t==='Legacy')return chrome.permissions.contains(accessFor('Legacy'));
  return true;
+}
+// These stores do not include ownership in their public listings. Reuse only
+// confirmed claims in this profile, until a sign-out or store switch is seen.
+const usesClaimHistory=shop=>shop==='Epic Games'||shop==='IndieGala';
+const offerVariant=g=>g.mobile||(g.bundle?'bundle':'');
+const offerId=g=>offerVariant(g)?offerVariant(g)+':'+g.key:g.key;
+async function markPreviousClaims(shop,games){
+ const after='recheckAfter:'+shop;
+ const prefix='jeu:'+shop+':';
+ const saved=await local.get([after,...games.map(g=>prefix+g.key)]);
+ for(const g of games){
+  const entry=saved[prefix+g.key];
+  if(!g.upcoming&&entry?.shop===shop&&entry.claimed>(saved[after]||0)&&(entry.variant||'')===offerVariant(g))g.owned=true;
+ }
+}
+async function prepareSteamCatalog(games,listOnly){
+ const library=await steamLibrary();
+ if(library!==null)await recordSession('Steam',!!library);
+ for(const game of games){
+  if(interrupted())break;
+  game.owned=!!library&&library.has(Number(game.key));
+  game.libraryUnknown=!library;
+  if(listOnly&&library&&!game.owned&&game.dlc&&await eligible('Steam',game)){
+   const app=await steamDetails(game.key).catch(()=>null);
+   const base=steamBaseId(app,game.key);
+   if(base)game.baseMissing=!library.has(base);
+  }
+ }
+ return library;
 }
 async function scan(shop,hints=[],force=false,listOnly=false){
  if(optional[shop]&&!await chrome.permissions.contains(accessFor(shop)))return status(shop,'Autorisation requise');
@@ -340,30 +387,39 @@ async function scan(shop,hints=[],force=false,listOnly=false){
   await saveCatalog(shop,[]);return status(shop,'Abonnement Prime requis');
  }
  if(!games){await saveCatalog(shop,[]);await recordSession(shop,false);return status(shop,'Connexion requise')}
+ let library;
+ if(shop==='Steam'&&games.length)library=await prepareSteamCatalog(games,listOnly);
+ const cacheKey='confirmed:'+shop;
+ const cache=shop==='Steam'||shop==='Prime Gaming'?null:chrome.storage.session;
+ const prior=cache&&(!force||usesClaimHistory(shop))?(await cache.get(cacheKey))[cacheKey]||{}:{};
+ if(usesClaimHistory(shop))await markPreviousClaims(shop,games);
+ for(const row of games.catalog||games){
+  if(prior[offerId(row)]>Date.now())row.owned=true;
+ }
  await saveCatalog(shop,games);
  if(listOnly)return;
+ if(library===false)return status(shop,'Connexion requise');
+ if(library===null)return status(shop,'Vérification de la bibliothèque impossible');
  if(!games.length){
+  if(shop==='Steam'&&games.failures?.length)return status(shop,'Accès impossible · nouvel essai prévu');
   if(shop==='Epic Games')await verifyStoreHeader(shop);
   return status(shop,'Aucune offre détectée');
  }
- // Session-only cache. A manual collection always rechecks ownership.
- const cacheKey='confirmed:'+shop;
- const cache=chrome.storage.session;
- const prior=cache&&!force?(await cache.get(cacheKey))[cacheKey]||{}:{};
  const confirmed={},issues=[];
- let added=0,failed=0,unverified=0,skipped=0,attempts=0;
+ let added=0,dlcAdded=0,missingBase=0,failed=0,unverified=0,skipped=0,attempts=0;
  for(const g of games){
   if(!await enabled(shop))return;
   if(!await eligible(shop,g))continue;
   attempts++;
   const catalogRow=games.catalog?.find(row=>row.key===g.key)||g;
-  if(prior[g.key]>Date.now()){
+  const confirmation=offerId(g);
+  if(g.owned||catalogRow.owned){
    catalogRow.owned=true;
-   confirmed[g.key]=prior[g.key];
+   if(prior[confirmation]>Date.now())confirmed[confirmation]=prior[confirmation];
    continue;
   }
   await status(shop,'Vérification · '+g.title);
-  if(shop==='Steam'){
+  if(shop==='Steam'&&!g.dlc){
    const {steamMinimum}=await setting();
    if(Number.isInteger(steamMinimum)&&steamMinimum>0){
     try{
@@ -377,7 +433,8 @@ async function scan(shop,hints=[],force=false,listOnly=false){
   }
   if(!await eligible(shop,g))continue;
   let outcome;
-  try{outcome=await claim(shop,g)}catch{outcome='tab'}
+  try{outcome=await claim(shop,g,library)}catch{outcome='tab'}
+  if(outcome==='missing-base'){catalogRow.baseMissing=true;missingBase++;continue}
   if(shop==='Epic Games'&&!['claimed','owned','login'].includes(outcome)){
    issues.push({title:displayTitle(g),key:g.key,url:g.url,code:outcome,reason:epicReasons[outcome]||'Ajout non confirmé'});
    if(outcome==='challenge')break;
@@ -402,20 +459,25 @@ async function scan(shop,hints=[],force=false,listOnly=false){
   if(outcome==='claimed'||outcome==='owned'){
    await recordSession(shop,true);
    catalogRow.owned=true;
-   confirmed[g.key]=Math.min(g.end||Infinity,Date.now()+12*hour);
+   if(library)library.add(Number(g.key));
+   if(cache)confirmed[confirmation]=Math.min(g.end||Infinity,Date.now()+12*hour);
   }
   if(outcome==='claimed'){
    const id='jeu:'+shop+':'+g.key;
-   await local.set({[id]:{shop,title:displayTitle(g),claimed:Date.now()}});
+   const variant=offerVariant(g);
+   await local.set({[id]:{shop,title:displayTitle(g),claimed:Date.now(),...(g.dlc?{dlc:true}:{}),...(variant?{variant}:{})}});
+   if(g.dlc)dlcAdded++;
    added++;
   }else if(!['owned','unverified'].includes(outcome))failed++;
  }
  await saveCatalog(shop,games);
  if(cache)await cache.set({[cacheKey]:confirmed});
- const result=added===1?'1 jeu ajouté':added+' jeux ajoutés';
+ const count=added-dlcAdded;
+ const result=[count===1?'1 jeu ajouté':count?count+' jeux ajoutés':'',dlcAdded?'DLC ajoutés · '+dlcAdded:''].filter(Boolean).join(' · ');
  if(issues.length)return status(shop,(added?added+' ajouté(s) · ':'')+issues.length+' à vérifier · Radar ↗',issues);
  if(issues.length===0&&!failed&&!added&&!unverified){
   if(!attempts)return status(shop,'Aucune offre sélectionnée');
+  if(missingBase)return status(shop,'Jeu de base manquant');
   if(skipped)return status(shop,skipped+' exclu(s) par note');
  }
  await status(shop,failed?failed+' à vérifier en boutique':added?result:unverified?'Offres à vérifier dans Radar':'Déjà dans la bibliothèque');
@@ -442,31 +504,44 @@ async function runScan(force,listOnly,only,wheelOnly){
   runId=started;stopping=false;stepController=new AbortController();
   await local.set({running:started,cancelling:0,scanStep:null,scanResult:null});
   await chrome.action.setBadgeText({text:'…'});
-  const active=(await setting()).enabled.filter(s=>!only||only===s);
-  const hints=stopping||listOnly||wheelOnly?[]:await sources(active,force).catch(()=>[]);
-  const queue=shops.filter(s=>active.includes(s));
+  const prefs=await setting();
+  const active=prefs.enabled.filter(s=>!only||only===s);
+  const hints=stopping||listOnly||wheelOnly||!active.length?[]:await sources(active,force).catch(()=>[]);
+  const queue=wheelOnly?[]:shops.filter(s=>active.includes(s));
+  const steps=queue.map(shop=>({shop}));
+  if(!listOnly){
+   if(prefs.wheel&&active.includes('IndieGala'))steps.push({shop:'IndieGala',wheel:'wheel'});
+   if(prefs.aksSpin&&(!only||only==='Allkeyshop'))steps.push({shop:'Allkeyshop',wheel:'aksSpin'});
+  }
   let index=0;
-  for(const shop of queue){
+  for(const [position,step] of steps.entries()){
    const settings=await setting();
    if(stopping)break;
-   if(!settings.enabled.includes(shop))continue;
+   const selected=s=>(s.shop==='Allkeyshop'||settings.enabled.includes(s.shop))&&(!s.wheel||settings[s.wheel]);
+   if(!selected(step))continue;
+   const {shop,wheel}=step;
    currentShop=shop;
+   currentWheel=wheel;
    stepController=new AbortController();
-   const remaining=queue.slice(queue.indexOf(shop)).filter(s=>settings.enabled.includes(s));
-   await local.set({scanStep:{shop,wheelOnly:!!wheelOnly,index,total:index+remaining.length,time:Date.now()}});
+   const remaining=steps.slice(position).filter(selected);
+   await local.set({scanStep:{shop,wheelOnly:!!wheel,index,total:index+remaining.length,time:Date.now()}});
    index++;
    try{
-    if(!listOnly&&shop==='IndieGala'&&settings.wheel)
-     await checkWheel().catch(()=>wheelStatus('unknown'));
-    if(!listOnly&&shop==='Prime Gaming'&&await enabled(shop)&&await chrome.permissions.contains(accessFor(shop)))await retryCodes();
-    if(!wheelOnly&&await enabled(shop))await scan(shop,hints,force,listOnly);
+    if(wheel==='wheel')await checkWheel();
+    else if(wheel==='aksSpin')await checkAllkeyshop();
+    else{
+     if(!listOnly&&shop==='Prime Gaming'&&await enabled(shop)&&await chrome.permissions.contains(accessFor(shop)))await retryCodes();
+     if(await enabled(shop))await scan(shop,hints,force,listOnly);
+    }
    }catch(error){
-    await status(shop,error?.name==='StoreChangedError'?'Format de boutique à vérifier':'Accès impossible · nouvel essai prévu');
+    if(wheel==='wheel')await wheelStatus('unknown');
+    else if(wheel==='aksSpin')await saveRewardsStatus('unknown',Date.now());
+    else await status(shop,error?.name==='StoreChangedError'?'Format de boutique à vérifier':'Accès impossible · nouvel essai prévu');
    }
-   if(interrupted()){
+   if(interrupted()&&!wheel){
     await local.set({[shop]:{text:stopping?'Collecte annulée':'Vérification ignorée',time:Date.now()}});
    }
-   currentShop=null;
+   currentShop=null;currentWheel=null;
   }
   runId=0;
   if(!stopping&&!listOnly&&!wheelOnly){
@@ -487,7 +562,7 @@ async function runScan(force,listOnly,only,wheelOnly){
  }finally{
   await releaseWorkspace();
   try{await local.set({running:0,cancelling:0,...(stopping||listOnly||wheelOnly?{}:{lastCheck:Date.now()}),scanResult:{started,result},scanStep:null})}
-  finally{busy=false;currentShop=null;runId=0;stepController=null;stopping=false}
+  finally{busy=false;currentShop=null;currentWheel=null;runId=0;stepController=null;stopping=false}
  }
 }
 async function updateBadge(){
@@ -513,12 +588,13 @@ function schedule(){
  return work;
 }
 async function ensureAlarm(){
- const {hours,enabled,checkOnStartup,intervalPlan,autoClaim,dailyHour}=await local.get({...defaults,intervalPlan:null});
+ const {hours,enabled,aksSpin,checkOnStartup,intervalPlan,autoClaim,dailyHour}=await local.get({...defaults,intervalPlan:null});
  const current=await chrome.alarms.get('prise');
- if(!enabled.length||!autoClaim||hours===0){
+ const hasTasks=enabled.length>0||aksSpin;
+ if(!hasTasks||!autoClaim||hours===0){
   if(current)await chrome.alarms.clear('prise');
   if(intervalPlan)await local.remove('intervalPlan');
-  if(!enabled.length||!autoClaim){
+  if(!hasTasks||!autoClaim){
    await chrome.alarms.clear('premiereConnexion');
    await chrome.alarms.clear('offline');
    return {active:false};
@@ -559,8 +635,8 @@ async function endWelcome(){
 async function automaticCheck(){
  const now=Date.now();
  if(resetting||now-lastAutomatic<60000)return;
- const {autoClaim,enabled,firstAt}=await local.get({...defaults,firstAt:null});
- if(!autoClaim||!enabled.length||firstAt>now)return;
+ const {autoClaim,enabled,aksSpin,firstAt}=await local.get({...defaults,firstAt:null});
+ if(!autoClaim||(!enabled.length&&!aksSpin)||firstAt>now)return;
  if(busy){
   if(firstAt)await chrome.alarms.create('premiereConnexion',{delayInMinutes:5});
   return;
@@ -620,6 +696,9 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   resetData().then(reply,()=>reply(false));return true;
  }
  if(resetting){reply(false);return}
+ if(m==='aks-observed'){
+  track(markObservedSpin(s)).then(reply,()=>reply(false));return true;
+ }
  if(m==='indie-wheel'){
   if(s.url?.split('#')[0]!==chrome.runtime.getURL('src/popup/panel.html')||busy){reply(false);return}
   void check(true,false,'IndieGala',true);
@@ -659,12 +738,17 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
 });
 chrome.storage.local.onChanged.addListener(c=>{
  if(resetting)return;
- if(currentShop&&c.enabled&&!(c.enabled.newValue??defaults.enabled).includes(currentShop))stepController.abort();
- if(!busy&&(stores.some(shop=>c[sessionKey(shop)])||c.enabled||Object.keys(c).some(k=>k.startsWith('attente:'))))void updateBadge();
- if(c.autoClaim?.newValue===false||c.enabled?.newValue?.length===0)void local.remove('firstAt');
- if(c.hours||c.enabled||c.dailyHour||c.autoClaim)void schedule().then(plan=>{if(plan.overdue)return automaticCheck()});
+ if(currentWheel&&c[currentWheel]&&!c[currentWheel].newValue)stepController.abort();
+ if(currentShop&&currentShop!=='Allkeyshop'&&c.enabled&&!(c.enabled.newValue??defaults.enabled).includes(currentShop))stepController.abort();
+ if(!busy&&(c.wheel||c.wheelIssue||stores.some(shop=>c[sessionKey(shop)])||c.enabled||Object.keys(c).some(k=>k.startsWith('attente:'))))void updateBadge();
+ if(c.autoClaim?.newValue===false)void local.remove('firstAt');
+ else if(c.enabled||c.aksSpin)void setting().then(s=>{if(!s.aksSpin&&!s.enabled.length)return local.remove('firstAt')});
+ if(c.hours||c.enabled||c.aksSpin||c.dailyHour||c.autoClaim)void schedule().then(plan=>{if(plan.overdue)return automaticCheck()});
  for(const shop of stores){
-  if(c[sessionKey(shop)]?.newValue?.connected===false||c.enabled||shop==='Steam'&&c.steamMinimum)
+  const signedOut=c[sessionKey(shop)]?.newValue?.connected===false;
+  const disabled=c.enabled&&!(c.enabled.newValue??defaults.enabled).includes(shop);
+  if(usesClaimHistory(shop)&&(signedOut||disabled))void local.set({['recheckAfter:'+shop]:Date.now()});
+  if(signedOut||disabled)
    void chrome.storage.session?.remove('confirmed:'+shop);
  }
 });
@@ -840,7 +924,9 @@ async function observeStore(tab){
  }
 }
 chrome.tabs.onUpdated?.addListener((id,change,tab)=>{
- if(!workTabs.has(id)&&!resetting&&change.status==='complete'&&tab.url&&tab.active&&storeOf(tab.url))void track(observeStore(tab)).catch(()=>{});
+ if(workTabs.has(id)||resetting||change.status!=='complete'||!tab.url)return;
+ if(isRewardsPage(tab.url))void track(observeRewards(tab)).catch(()=>{});
+ else if(tab.active&&storeOf(tab.url))void track(observeStore(tab)).catch(()=>{});
 });
 
 // Check client-rendered stores during an enabled scan even without a game/code.

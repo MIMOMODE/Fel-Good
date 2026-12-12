@@ -33,6 +33,12 @@ Le bouton à curseurs ouvre les paramètres. Vous pouvez, par exemple, garder le
 
 ![Paramètres de Steam, Epic Games, IndieGala et Prime Gaming](screenshots/settings-fr.png)
 
+Dans **Paramètres → Steam**, activez **Récupérer aussi les DLC** pour inclure les extensions dans les collectes manuelles et programmées. Cette option est désactivée par défaut. Fel Good récupère uniquement les DLC offerts à conserver si vous possédez déjà le jeu de base. La note minimale s’applique aux jeux. Radar signale les jeux de base manquants.
+
+Fel Good compare les identifiants des offres à votre bibliothèque Steam avant de consulter les avis ou d’ouvrir un onglet produit. Si la bibliothèque est inaccessible, il attend la prochaine vérification. La liste complète reste en mémoire le temps du passage.
+
+Pour Epic Games et IndieGala, Fel Good utilise les ajouts confirmés dans ce profil. Si vous changez de compte sans vous déconnecter, désactivez puis réactivez la boutique dans **Collecte** pour vérifier à nouveau ses offres. Votre historique reste intact.
+
 ## Suivre les offres
 
 **Radar** affiche les offres actuelles et à venir. Actualiser le catalogue ne déclenche aucune récupération. **Historique** contient les ajouts confirmés par Fel Good. Un jeu déjà présent dans votre bibliothèque ne crée pas une nouvelle entrée.
@@ -43,11 +49,17 @@ Les codes sont souvent à usage unique. Vérifiez le compte connecté avant d’
 
 ## Utiliser les roues
 
-Dans **Collecte**, ouvrez **Roues**. Pour IndieGala, activez la boutique et son option **Roue de la Fortune** dans les paramètres. **Vérifier et tourner** lance uniquement la roue et le traitement des lots selon vos réglages. Fel Good conserve les sept derniers lots confirmés. Si un résultat reste incertain, consultez votre compte et votre bibliothèque avant toute autre tentative.
+Dans **Collecte**, les roues apparaissent sous les jeux. **Récupérer** et les passages programmés vérifient les deux sections. Dans **Historique**, les tours apparaissent sous les jeux récupérés. Le diagnostic distingue aussi les deux activités. « IndieGala ok » dans la partie jeux indique uniquement que la vérification de la boutique s’est terminée sans alerte.
 
-Pour Allkeyshop, ouvrez la [roue officielle](https://www.allkeyshop.com/blog/reward-program/), tournez-la vous-même puis cliquez sur **Tour effectué**. Le rappel facultatif revient à minuit, heure locale. Ce repère est manuel. Fel Good ne consulte pas votre compte Allkeyshop et ne dépense aucun point.
+**IndieGala.** Activez la boutique puis sa roue. Pour la lancer séparément, choisissez **Vérifier et tourner**. Fel Good attend un nouveau libellé et vérifie sur une autre page que le tour a été consommé avant d’enregistrer le lot. Si la confirmation reste en attente, cliquez sur **Actualiser**. Sans libellé, un seul nouvel essai est possible après deux minutes si deux visites successives montrent que la roue est toujours disponible. Si elle est indisponible et que le lot reste inconnu, consultez votre bibliothèque.
 
-![Roues avec un exemple de lot IndieGala et le rappel Allkeyshop](screenshots/wheels-fr.png)
+**Allkeyshop.** Les [règles du site](https://www.allkeyshop.com/blog/terms-of-service/) interdisent les robots de récompense. Vous risquez de perdre vos points, vos lots ou votre compte. La fonction est désactivée par défaut, même si vous aviez activé le suivi.
+
+Une fois connecté, Fel Good clique sur « Spin » sur la [page des récompenses](https://www.allkeyshop.com/blog/reward-program/) dès que la roue est disponible. Un tarif affiché comme payant bloque le tour. Sans tarif affiché, le site peut tout de même débiter des points, en particulier si vous avez déjà joué ailleurs.
+
+Fel Good mémorise la tentative dans ce profil avant le clic. Même en cas de redémarrage ou de résultat incertain, il attend le jour suivant, à partir de minuit local. Une roue verrouillée ou une session déconnectée laisse la tentative disponible. Un tour détecté ne garantit aucun lot.
+
+![Roues avec un exemple de lot IndieGala et un tour Allkeyshop détecté](screenshots/wheels-fr.png)
 
 ## Mettre à jour
 

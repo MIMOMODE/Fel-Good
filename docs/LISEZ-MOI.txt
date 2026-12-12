@@ -1,4 +1,4 @@
-Fel Good 1.1 — 12 décembre 2026
+Fel Good 1.2 — 12 décembre 2026
 
 Installation et mise à jour
 
@@ -25,21 +25,33 @@ Lorsqu’une autorisation est nécessaire, acceptez-la une seule fois. Le naviga
 • Steam recherche les jeux offerts à conserver. Le seuil facultatif utilise le pourcentage d’avis positifs sur toute la durée de vie du jeu, toutes langues confondues. L’API sert de secours. Un jeu sans avis est exclu si un seuil est choisi. Si les deux sources sont injoignables, la collecte reste possible et Radar indique que la note est indisponible.
 • Epic Games consulte la sélection hebdomadaire et, au choix, les promotions temporaires à −100 %, Android et iOS (Union européenne pour iOS). Les deux options mobiles partagent une autorisation. Une source indisponible est signalée dans Radar. Fel Good vérifie les montants et bloque une commande ambiguë. L’option de vérification interactive amène la fiche Epic au premier plan et attend jusqu’à 15 minutes que vous terminiez le contrôle sur cette fiche. Vous restez responsable des CAPTCHA, de l’âge et des accords. Une page différente interrompt la reprise.
 • GOG utilise le cadeau officiel. Les offres signalées par des sources tierces restent indicatives.
-• IndieGala permet les jeux gratuits et, sur demande, un tour de la roue par jour. Le résultat est visible dans les paramètres. Seuls les nouveaux cadeaux identifiés après le tour sont examinés. L’activation des clés Steam est une option séparée. Elle utilise le compte Steam connecté et coche la case d’acceptation de l’accord de souscription Steam. Laissez cette option désactivée si vous préférez confirmer vous-même. Steam et IndieGala doivent être actifs.
+• IndieGala permet les jeux gratuits et, sur demande, un tour de la roue par jour. Le résultat est visible sous les jeux dans Collecte. Seuls les nouveaux cadeaux identifiés après le tour sont examinés. L’activation des clés Steam est une option séparée. Elle utilise le compte Steam connecté et coche la case d’acceptation de l’accord de souscription Steam. Laissez cette option désactivée si vous préférez confirmer vous-même. Steam et IndieGala doivent être actifs.
 • Prime Gaming utilise Amazon Luna et nécessite un abonnement existant. Aucun abonnement ou essai n’est souscrit. Sélectionnez les destinations dans les paramètres. Amazon Games et Epic peuvent nécessiter une association de comptes. Les codes GOG, Microsoft et Legacy Games sont appliqués à la destination choisie. Pour Microsoft, utilisez l’interrupteur de Collecte. Les destinations Epic Games et GOG exigent que la boutique correspondante soit activée dans Collecte et choisie dans les paramètres Prime. Le catalogue Microsoft et le Game Pass ne sont pas parcourus. Vérifiez les comptes avant toute activation, généralement définitive.
 • Legacy Games utilise l’adresse électronique que vous saisissez. L’adresse est conservée localement et fournie uniquement au formulaire de Legacy Games. La case de newsletter est décochée. Sans adresse valide, le code est conservé pour une validation manuelle. Le bouton Activer ouvre le formulaire lorsqu’un lien est disponible.
 
 Roues
 
-Dans Collecte, cliquez sur Roues. Une fois IndieGala activée dans Collecte et la roue activée dans les paramètres, Vérifier et tourner lance uniquement la roue et le traitement de son éventuel lot. Les options d’activation des clés Steam s’appliquent aussi à cette action. Le bouton ne lance pas une vérification des autres boutiques.
+Dans Collecte, les roues sont sous les jeux. Activez IndieGala dans les deux sections pour tourner automatiquement lors des collectes. « Vérifier et tourner » lance seulement la roue et le traitement de son éventuel lot. Les options d’activation des clés Steam s’appliquent aussi à cette action.
 
-Fel Good affiche un lot après avoir vu le résultat sur IndieGala et vérifié, sur une nouvelle visite, que la roue n’est plus disponible. Il conserve les sept derniers lots confirmés. Un résultat incertain ne déclenche pas un second tour automatique le même jour. Vérifiez alors votre compte et la bibliothèque IndieGala. L’indisponibilité de la roue ne prouve pas qu’un lot a été gagné.
+Après le clic, Fel Good lit le libellé du lot et vérifie que la roue est indisponible lors d’une nouvelle visite. « Actualiser » reprend une vérification en attente. Sans libellé, un seul nouvel essai est possible après deux minutes si deux visites successives indiquent que la roue est disponible. Si le tour a déjà disparu, consultez la bibliothèque IndieGala. Aucun gain ne sera inventé.
 
-Sur Allkeyshop, ouvrez la roue officielle et effectuez votre tour vous-même. « Tour effectué » sert de repère personnel. Le point de rappel facultatif revient à minuit, heure locale. Le site décide de la disponibilité des tours. Fel Good ne lit pas votre compte Allkeyshop et ne dépense pas vos points.
+Allkeyshop interdit les robots de récompense et peut annuler les points et les lots, suspendre ou supprimer un compte. La fonction est désactivée par défaut. L’ancien suivi n’active pas la rotation automatique.
+
+Si vous activez la roue Allkeyshop, Fel Good utilise votre session connectée et clique sur « Spin » même sans indication de gratuité. Il ignore les tours signalés comme payants. Sans tarif affiché, un débit de points reste possible, surtout si vous avez joué ailleurs.
+
+Fel Good enregistre la tentative dans le profil avant le clic. Même après un redémarrage ou en l’absence de résultat, il attend la première collecte après minuit local pour réessayer. Si vous êtes déconnecté ou si la roue est verrouillée, la tentative reste disponible.
+
+Dans Historique, les lots IndieGala et les tours Allkeyshop apparaissent séparément des jeux récupérés. Un tour Allkeyshop détecté ne garantit aucun lot. Dans le diagnostic, « IndieGala ok » sous Jeux gratuits concerne uniquement la boutique. Consultez Roues pour le dernier état de chaque roue.
 
 Collecte silencieuse et codes
 
-Fel Good privilégie les vérifications directes. Lorsqu’une page est nécessaire, il essaie une fenêtre réduite puis un onglet inactif. Une icône peut apparaître dans la barre des tâches. Laissez les onglets temporaires travailler, sauf si une intervention vous est demandée. Les passages planifiés réutilisent pendant 12 heures au plus les confirmations de la session. Une collecte manuelle vérifie à nouveau les offres.
+Fel Good privilégie les vérifications directes. Lorsqu’une page est nécessaire, il essaie une fenêtre réduite puis un onglet inactif. Une icône peut apparaître dans la barre des tâches. Laissez les onglets temporaires travailler, sauf si une intervention vous est demandée.
+
+Dans Paramètres → Steam, activez Récupérer aussi les DLC pour inclure les extensions dans les collectes manuelles et programmées. Cette option est désactivée par défaut. Fel Good récupère uniquement les DLC offerts à conserver si vous possédez déjà le jeu de base. La note minimale s’applique aux jeux. Radar signale les jeux de base manquants.
+
+Fel Good compare les identifiants des offres à votre bibliothèque Steam avant de consulter les avis ou d’ouvrir un onglet produit. Si la bibliothèque est inaccessible, il attend la prochaine vérification. La liste complète reste en mémoire le temps du passage.
+
+Pour Epic Games et IndieGala, Fel Good utilise les ajouts confirmés dans ce profil. Si vous changez de compte sans vous déconnecter, désactivez puis réactivez la boutique dans Collecte pour vérifier à nouveau ses offres. Votre historique reste intact.
 
 Une activation incomplète laisse une ligne sous les boutiques. Vous pouvez copier le code, ouvrir la boutique, réessayer ou retirer le rappel. Les codes restent dans le stockage de session du navigateur. Après redémarrage, utilisez Actualiser pour tenter de relire le code à sa source. Le lien d’origine reste disponible. L’accès au même compte est nécessaire. Les codes Prime sont réessayés aux passages suivants si la destination reste active. Retirer le rappel supprime le code de session et arrête ses tentatives.
 

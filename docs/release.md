@@ -1,10 +1,22 @@
-Open **Wheels** at the bottom of Collect to see whether IndieGala has a confirmed result. If you already enabled the wheel, use **Check & spin** to check it without scanning the other stores.
+## Steam DLC and fewer tabs
 
-- Fixed a case where a hidden wheel or missing result could count as a completed spin.
-- Added a second check on IndieGala before recording a prize. The last seven confirmed results stay in your browser.
-- Added an Allkeyshop shortcut, a manual check-off and an optional daily reminder. You spin directly on Allkeyshop and keep control of your points.
+To include free DLC, turn on **Settings → Steam → Claim free DLC**. The switch is off by default. Fel Good checks for the base game first. If both are free to keep, it can claim the game and then the DLC in the same run. The minimum rating applies only to games.
 
-Existing users can extract the matching browser ZIP into the same extension folder and reload it. Keep the same profile to retain settings and history.
+- Steam checks your library before looking up ratings or opening product tabs. If Steam can’t confirm ownership, Fel Good waits for the next check.
+- Radar marks owned titles and shows when a DLC needs a base game. History records a new DLC only after Steam confirms the license.
+- Epic Games and IndieGala skip claims already confirmed in this browser profile. If you switch accounts without signing out, turn the store off and back on in Collect to check again.
+
+## Daily wheels
+
+Games and wheels now have separate sections in Collect and History. IndieGala can verify a pending result on a later visit, even if the animation stalled.
+
+Allkeyshop has an optional daily spin. It asks for access to `www.allkeyshop.com` when enabled. If you used the 1.1 reminder, you’ll still need to enable automatic spins separately. Fel Good makes at most one attempt per local day. A button without a listed price could still spend points.
+
+**Account risk.** [Allkeyshop’s terms](https://www.allkeyshop.com/blog/terms-of-service/) prohibit automated reward collection. You could lose points, prizes or access to your account.
+
+## Updating from 1.1
+
+Extract the ZIP for your browser into your existing extension folder and reload Fel Good. Keep the same folder and browser profile to retain your settings and history.
 
 ## Installation
 

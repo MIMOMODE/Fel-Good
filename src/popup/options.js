@@ -76,7 +76,6 @@ function initLanguage(value){
  $('#home').textContent=t('home');
  $('#history').firstChild.textContent=t('history')+' ';
  $('#search').placeholder=t('search');
- $('#library h1').lastChild.textContent=t('history');
  $('#reset-history').textContent=t('clear');
  $('#cancel').textContent=$('#reset-back').textContent=t('cancel');
  $('#reset-confirm').textContent=t('erase');
@@ -100,6 +99,12 @@ function initLanguage(value){
 }
 function localizedStatus(text){
  if(language==='fr')return text;
+ if(text==='Jeu de base manquant')return t('steamBaseMissing');
+ if(text==='Vérification de la bibliothèque impossible')return t('steamLibraryUnknown');
+ if(text.includes('DLC ajoutés · ')){
+  const [games,dlc]=text.split('DLC ajoutés · ');
+  return (games?countLabel(parseInt(games,10))+' · ':'')+t('steamDlcAdded',{COUNT:dlc});
+ }
  const first=text.match(/^\d+/)?.[0];
  if(text.startsWith('Vérification · '))return t('scheduleCheckLabel')+' · '+text.slice(15);
  if(/jeu[x]? ajouté/.test(text)&&!/vérifier/.test(text))return countLabel(Number(first));
@@ -114,13 +119,15 @@ function localizedStatus(text){
 }
 async function renderControls(data,alarm,busy,active,id){
  const prefs={...defaults,...data};
- const on=prefs.autoClaim&&active.length>0;
+ const hasTasks=active.length>0||prefs.aksSpin;
+ const on=prefs.autoClaim&&hasTasks;
  $('#mode').setAttribute('aria-checked',prefs.autoClaim);
- $('#mode').disabled=!active.length||!!busy;
+ $('#mode').disabled=!hasTasks||!!busy;
  $('#mode').dataset.off=!on;
  $('#mode').textContent=busy?t('claimNowButtonBusy'):on?t('autoClaimSwitch'):t('paused');
- $('#headline').textContent=saved.length?countLabel(saved.length):t('freeGamesTab');
- $('#next').textContent=!active.length?t('choose'):!on?t('claimNowButton')+' · '+t('ready'):prefs.firstAt>Date.now()?t('welcomeFirstClaimAt',{TIME:time(prefs.firstAt)}):
+ $('#library h1').lastChild.textContent=t(saved.some(g=>g.dlc)?'gamesAndDlc':'claimedGames');
+ $('#headline').textContent=saved.length?claimedLabel(saved):t('freeGamesTab');
+ $('#next').textContent=!hasTasks?t('choose'):!on?t('claimNowButton')+' · '+t('ready'):prefs.firstAt>Date.now()?t('welcomeFirstClaimAt',{TIME:time(prefs.firstAt)}):
    prefs.hours===0?t('frequencyBrowserStart'):alarm?t('next')+' · '+time(alarm.scheduledTime):t('waiting');
  $('#last').textContent=data.lastCheck?t('last')+' · '+time(data.lastCheck):t('first');
  $('#last').title=data.lastCheck?date(data.lastCheck):'';
@@ -139,8 +146,8 @@ async function renderControls(data,alarm,busy,active,id){
   input.setAttribute('aria-label',t('enable')+' '+shop);
   a.textContent=input.checked&&signed===true?t('loginLoggedIn')+' ✓':input.checked&&signed===false?t('loginLogIn')+' ↗':t('open')+' ↗';
   a.setAttribute('aria-label',a.textContent+' '+shop);
-  const problems=input.checked&&(status.className==='warn'||data[shop]?.issues?.length||/Abonnement/.test(status.textContent)||shop==='IndieGala'&&data.wheelIssue);
-  status.textContent=input.checked&&shop==='IndieGala'&&data.wheelIssue&&prefs.wheel?t('indieGalaWheel')+' · '+t('healthUnfinished'):localizedStatus(status.textContent);
+  const problems=input.checked&&(status.className==='warn'||data[shop]?.issues?.length||/Abonnement/.test(status.textContent));
+  status.textContent=localizedStatus(status.textContent);
   if(problems){
    status.className='warn';
    status.role='button';status.tabIndex=0;
@@ -240,7 +247,7 @@ function renderCatalog(data,active,busy){
  const snapshots=sourcesOnly.filter(s=>active.includes(s)&&(!shop||s===shop)).map(s=>data['catalog:'+s]).filter(Boolean);
  const now=Date.now();
  const games=snapshots.filter(x=>now-x.time<36*3600000).flatMap(c=>c.rows)
-  .filter(g=>(!g.end||g.end>now)&&(!g.mobile||data[g.mobile]))
+  .filter(g=>(!g.end||g.end>now)&&(!g.mobile||data[g.mobile])&&(!g.dlc||data.steamDlc))
   .sort((a,b)=>(a.end||Infinity)-(b.end||Infinity));
  const current=games.filter(g=>!g.upcoming);
  const future=games.filter(g=>g.upcoming&&g.start>now).sort((a,b)=>a.start-b.start);
@@ -266,6 +273,9 @@ function renderCatalog(data,active,busy){
    const info=el(row,'div');
    safeLink(info,g.title,g.url);
    const parts=[g.shop];
+   if(g.dlc)parts.push('DLC');
+   if(g.baseMissing)parts.push(t('steamBaseMissing'));
+   if(g.libraryUnknown)parts.push(t('steamLibraryUnknown'));
    if(g.mobile)parts.push(g.mobile==='ios'?'iOS':'Android');
    if(g.kind)parts.push(targetNames[g.kind]||'Amazon Games');
    if(Number.isFinite(g.score))parts.push(Math.floor(g.score)+'%');
@@ -289,7 +299,7 @@ function issueText(issue){
 // Assemble an allow-listed summary. Never include titles, user data, pages,
 // cookies, gift links, email addresses or code values in issue reports.
 function diagnosticText(data,shop,version){
- const lines=['Fel Good '+version,shop||'Radar'];
+ const lines=['Fel Good '+version,shop||t('home'),t('freeGamesTab')];
  for(const row of (data.activity||[]).slice(0,6)){
   const states=row.states.filter(s=>stores.includes(s.shop)&&(!shop||s.shop===shop)&&['ok','action','login','network'].includes(s.result));
   if(states.length)lines.push(new Date(row.started).toISOString()+' · '+states.map(s=>s.shop+' '+s.result).join(', '));
@@ -299,6 +309,15 @@ function diagnosticText(data,shop,version){
   const reasons=[...new Set((data['Epic Games']?.issues||[]).map(i=>i.code).filter(c=>safe.includes(c)))];
   if(reasons.length)lines.push('Epic · '+reasons.join(', '));
  }
+ const wheelLines=[];
+ const add=(name,check,allowed)=>{
+  if((!shop||shop===name)&&Number.isFinite(check?.time)&&allowed.includes(check.status))
+   wheelLines.push(new Date(check.time).toISOString()+' · '+name+' '+check.status);
+ };
+ add('IndieGala',data.wheelCheck,['won','cooldown','spent','unconfirmed','login','rejected','gift','unknown','permission']);
+ add('Allkeyshop',data.aksCheck,['locked','ready','paid','blocked','observed','unconfirmed','unknown','login']);
+ if(data.aksCheck?.status!=='observed')add('Allkeyshop',{time:data.aksHistory?.[0],status:'observed'},['observed']);
+ if(wheelLines.length)lines.push('',t('wheelTitle'),...wheelLines);
  return lines.join('\n');
 }
 async function openReport(shop){
@@ -355,7 +374,7 @@ async function startPanel(){
    $('#more').click();
    $(key==='loot'?'#feeds':'#other').open=true;
    if(key==='radar')void loadOffers(true);
-  }else if(!stores.includes(key))$('#settings').click();
+  }else if(!stores.includes(key)&&!['wheel','aksSpin'].includes(key))$('#settings').click();
   requestAnimationFrame(()=>window.scrollTo(0,scroll));
  }else if(['more','history','settings'].includes(sectionId))$('#'+sectionId).click();
 }

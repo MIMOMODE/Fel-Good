@@ -108,9 +108,11 @@ test('shop state gates saved settings, Prime routes and the Steam agreement inde
  await Promise.all([f.send('Steam',false),f.send('GOG',false),f.send('Epic Games',false)]);
  assert(!await f.eligible('Epic'));assert(!await f.eligible('GOG'));
  assert(!await f.send('epicSalesOn',true));
+ assert(!await f.send('steamDlc',true));
  await f.begin('wheel');await f.grant('Wheel');
  assert(f.db.wheel);assert(!await f.send('steamKeys',true));
  await f.send('Steam',true);assert.equal(f.db.steamMinimum,70);assert(!f.db.steamKeys);
+ assert(await f.send('steamDlc',true));assert.equal(f.db.steamDlc,true);
  assert(await f.send('steamKeys',true));
  await f.send('wheel',false);assert(!f.db.steamKeys&&!f.db.wheel);
  await f.send('GOG',true);assert(await f.eligible('GOG'));assert(!await f.eligible('Epic'));
@@ -146,4 +148,15 @@ test('the panel starts the request in the original click and confirms a grant wi
  assert(started);assert.equal(f.session['access:IndieGala'].key,'IndieGala');
  complete();assert(await result);
  assert(f.db.enabled.includes('IndieGala'));assert.equal(f.reopened.length,0);
+});
+
+test('Allkeyshop access only enables its own checks and revocation clears the current status',async()=>{
+ const f=fixture({enabled:[],allkeyshopReminder:true});
+ await f.begin('aksSpin');assert(!f.db.aksSpin);
+ await f.grant('Allkeyshop');
+ assert(f.db.aksSpin);assert(!f.db.wheel);assert.equal(f.db.enabled.length,0);
+ assert.equal(f.reopened[0].key,'aksSpin');
+ f.db.aksCheck={status:'playable',time:Date.now()};
+ await f.revoke('Allkeyshop');
+ assert(!f.db.aksSpin);assert(!f.db.aksCheck);assert(f.db.allkeyshopReminder);
 });
