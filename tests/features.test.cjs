@@ -117,10 +117,10 @@ test('wheel ignores old gifts, gated daily, Steam errors stay pending, success c
  const base='https://www.indiegala.com/gift-bundle/';
  assert(!c.validGift('https://fake.test/gift-bundle/x'));assert(c.validGift(base+'new'));
  let reads=0,spins=0,ok=false;
- c.background=async(url,task)=>task(async fn=>{
+ c.background=async(url,task)=>task(async (fn,args)=>{
   switch(fn.name){
    case 'giftList':return (reads++?['old','new']:['old']).map(id=>({url:base+id,password:null}));
-   case 'wheelReady':return 'ready';
+   case 'wheelReady':return args?.[0]?'cooldown':'ready';
    case 'spin':spins++;return {label:'Steam Key'};
    case 'giftKeys':assert.equal(url,base+'new');return [{title:'Gift',code:'ABC12-34567-89ABC',steam:true}];
    case 'readSteamLoginState':case 'registerPrize':return true;
@@ -185,7 +185,7 @@ test('permission refusal suppresses mobile, wheel and Legacy actions',async()=>{
  const {ctx:c}=mock({enabled:['Prime Gaming','IndieGala','Epic Games'],primeTargets:['Legacy'],android:true,wheel:true,epicSalesOn:false});
  c.chrome.permissions.contains=async()=>false;
  assert.equal(await c.eligible('Prime Gaming',{kind:'Legacy'}),false);
- await assert.rejects(c.checkWheel(),/Permission/);
+ await c.checkWheel();assert.equal((await c.chrome.storage.local.get('wheelCheck')).wheelCheck.status,'permission');
  c.request=async()=>new Response(JSON.stringify({data:{Catalog:{searchStore:{elements:[]}}}}));
  const games=await c.epicDiscover();assert.equal(games.length,0);assert.equal(games.failures[0],'android');
 });

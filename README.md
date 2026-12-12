@@ -61,6 +61,21 @@ The screenshots use sample games and sign-in states. **History** records confirm
 
 Check which account is active before enabling automatic code redemption. Some codes can be used only once. Legacy Games uses the email address you enter in Settings. Leave it empty to handle that step yourself.
 
+## Daily wheels
+
+Open **Wheels** at the bottom of Collect. For IndieGala, switch on the store in Collect and the wheel in Settings. The next collection will check for a spin. **Check & spin** runs just the wheel and handles any resulting gift using your existing Steam key preferences.
+
+Fel Good keeps the last seven confirmed prizes. It looks for a visible result, then revisits IndieGala to check that the spin is no longer available. If the result is uncertain, check your IndieGala account. Fel Good avoids a second attempt that day.
+
+For Allkeyshop, **Open wheel** takes you to the [official reward page](https://www.allkeyshop.com/blog/reward-program/). Spin there, then choose **Mark as spun** in Fel Good. The optional reminder dot resets at local midnight. This is your own checklist. Fel Good never reads your Allkeyshop account or spends points. [Allkeyshop’s program rules](https://www.allkeyshop.com/blog/terms-of-service/) prohibit automated spins.
+
+<details>
+<summary>See the Wheels panel with an example prize</summary>
+
+![IndieGala result and a manual Allkeyshop reminder with demonstration data](docs/screenshots/wheels.png)
+
+</details>
+
 ## If a claim needs attention
 
 - **A store says Log in.** Open the store link, finish signing in, then reopen Fel Good. A store can also ask you to confirm your age or complete a verification step.

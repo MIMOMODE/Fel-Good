@@ -428,11 +428,11 @@ function track(job){
  job.then(done,done);
  return job;
 }
-function check(force=false,listOnly=false,only=null){
+function check(force=false,listOnly=false,only=null,wheelOnly=false){
  if(resetting)return Promise.resolve();
- return track(runScan(force,listOnly,only));
+ return track(runScan(force,listOnly,only,wheelOnly));
 }
-async function runScan(force,listOnly,only){
+async function runScan(force,listOnly,only,wheelOnly){
  if(busy)return;
  busy=true;
  const started=Date.now();
@@ -443,7 +443,7 @@ async function runScan(force,listOnly,only){
   await local.set({running:started,cancelling:0,scanStep:null,scanResult:null});
   await chrome.action.setBadgeText({text:'…'});
   const active=(await setting()).enabled.filter(s=>!only||only===s);
-  const hints=stopping||listOnly?[]:await sources(active,force).catch(()=>[]);
+  const hints=stopping||listOnly||wheelOnly?[]:await sources(active,force).catch(()=>[]);
   const queue=shops.filter(s=>active.includes(s));
   let index=0;
   for(const shop of queue){
@@ -453,13 +453,13 @@ async function runScan(force,listOnly,only){
    currentShop=shop;
    stepController=new AbortController();
    const remaining=queue.slice(queue.indexOf(shop)).filter(s=>settings.enabled.includes(s));
-   await local.set({scanStep:{shop,index,total:index+remaining.length,time:Date.now()}});
+   await local.set({scanStep:{shop,wheelOnly:!!wheelOnly,index,total:index+remaining.length,time:Date.now()}});
    index++;
    try{
     if(!listOnly&&shop==='IndieGala'&&settings.wheel)
-     await checkWheel().catch(()=>local.set({wheelIssue:true}));
+     await checkWheel().catch(()=>wheelStatus('unknown'));
     if(!listOnly&&shop==='Prime Gaming'&&await enabled(shop)&&await chrome.permissions.contains(accessFor(shop)))await retryCodes();
-    if(await enabled(shop))await scan(shop,hints,force,listOnly);
+    if(!wheelOnly&&await enabled(shop))await scan(shop,hints,force,listOnly);
    }catch(error){
     await status(shop,error?.name==='StoreChangedError'?'Format de boutique à vérifier':'Accès impossible · nouvel essai prévu');
    }
@@ -469,7 +469,7 @@ async function runScan(force,listOnly,only){
    currentShop=null;
   }
   runId=0;
-  if(!stopping&&!listOnly){
+  if(!stopping&&!listOnly&&!wheelOnly){
    const snapshot=await local.get({...defaults,...Object.fromEntries(queue.map(shop=>[shop,null])),activity:[]});
    const states=queue.filter(shop=>shop!=='Microsoft').map(shop=>{
     const message=snapshot[shop]?.text||'';
@@ -486,13 +486,13 @@ async function runScan(force,listOnly,only){
   result=stopping?'cancelled':warning?'warning':'done';
  }finally{
   await releaseWorkspace();
-  try{await local.set({running:0,cancelling:0,...(stopping||listOnly?{}:{lastCheck:Date.now()}),scanResult:{started,result},scanStep:null})}
+  try{await local.set({running:0,cancelling:0,...(stopping||listOnly||wheelOnly?{}:{lastCheck:Date.now()}),scanResult:{started,result},scanStep:null})}
   finally{busy=false;currentShop=null;runId=0;stepController=null;stopping=false}
  }
 }
 async function updateBadge(){
  const data=await local.get(null);
- const warning=(data.wheel&&data.wheelIssue)||Object.keys(data).some(k=>k.startsWith('attente:'))||(data.enabled??defaults.enabled).some(s=>{
+ const warning=(data.wheel&&data.wheelIssue&&data.enabled?.includes('IndieGala'))||Object.keys(data).some(k=>k.startsWith('attente:'))||(data.enabled??defaults.enabled).some(s=>{
   const text=data[s]?.text;
   const connected=currentSession(data,s);
   if(typeof connected==='boolean'){
@@ -620,6 +620,11 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   resetData().then(reply,()=>reply(false));return true;
  }
  if(resetting){reply(false);return}
+ if(m==='indie-wheel'){
+  if(s.url?.split('#')[0]!==chrome.runtime.getURL('src/popup/panel.html')||busy){reply(false);return}
+  void check(true,false,'IndieGala',true);
+  reply(true);return;
+ }
  if(m?.toggle){
   if(s.url?.split('#')[0]!==chrome.runtime.getURL('src/popup/panel.html')){reply(false);return}
   queueAccess(()=>changeSwitch(m)).then(reply,()=>reply(false));return true;

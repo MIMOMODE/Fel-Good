@@ -58,6 +58,7 @@ $('#catalog-refresh').onclick=async()=>{
  finally{await render()}
 };
 bindUpdates();
+bindWheels();
 $('#report').onclick=()=>openReport();
 $('#close-report').onclick=()=>$('#diagnostic').close();
 function initLanguage(value){
@@ -176,8 +177,8 @@ async function renderControls(data,alarm,busy,active,id){
  const email=$('#legacyEmail');
  if(document.activeElement!==email)email.value=prefs.legacyEmail;
  $('#email-note').textContent=t(email.value&&!validEmail(email.value)?'legacyEmailInvalid':'legacyEmailHint');
- const prize=data.wheelPrize,key=data.lastKey;
- $('#prize').textContent=data.wheelIssue?t('healthUnfinished'):prize?t('indieGalaLastPrize',{PRIZE:prize.label,DATE:date(prize.wonAt)}):'';
+ renderWheels(prefs,busy);
+ const key=data.lastKey;
  $('#key-result').textContent=key?t(key.outcome==='owned'?'indieGalaSteamKeyOwned':'indieGalaSteamKeyActivated',{GAME:key.title,DATE:date(key.time)}):'';
  if(!$('#radar').hidden)renderCatalog(data,active,busy);
  const pending=Object.entries(data).filter(([k])=>k.startsWith('attente:'));

@@ -13,24 +13,47 @@ function giftList(){
  }
  return gifts;
 }
-async function wheelReady(){
- if(location.origin!==wheelSite||location.pathname!=='/')return 'unavailable';
- const button=await pollFor(()=>[...document.querySelectorAll('button')].find(b=>
-  !b.disabled&&b.getClientRects().length&&/^spin$/i.test(b.innerText.trim())),wait,9500,500);
- if(button)return 'ready';
- return readIndieGalaLoginState(document)===true?'done':'login';
+// These two functions are injected into the store tab. They only use helpers
+// loaded by the worker in that tab, never service-worker closures.
+async function wheelReady(inspectOnly=false){
+ if(location.origin!==wheelSite||location.pathname!=='/')return 'unknown';
+ let opened=false;
+ const state=await pollFor(()=>{
+  if(globalThis.felGoodStopped)return 'stopped';
+  const menu=document.querySelector('.menu-fortune-wheel');
+  const open=menu?.querySelector('a[href="#"]');
+  const button=document.querySelector('.fortune-wheel-cont .fortune-wheel-outer > button');
+  if(button&&!button.disabled&&!button.classList.contains('disabled')&&button.getClientRects().length&&
+    /^spin$/i.test(button.innerText.trim()))return 'ready';
+  if(!open&&!button&&menu?.querySelector('span:not(.display-none)'))return 'cooldown';
+  // The site may hide the dialog after the user dismissed an earlier visit.
+  if(open&&button&&!opened&&!inspectOnly&&!button.getClientRects().length){
+   opened=true;realClick(open);
+  }
+  if(open&&inspectOnly)return 'ready';
+  return null;
+ },wait,12000,500);
+ if(state)return state;
+ if(document.querySelector('#main-menu-user > .not-logged')||readIndieGalaLoginState(document)===false)return 'login';
+ return 'unknown';
 }
 async function spin(){
- if(globalThis.felGoodStopped||location.origin!==wheelSite||location.pathname!=='/')return null;
- const button=[...document.querySelectorAll('button')].find(b=>
-  !b.disabled&&b.getClientRects().length&&/^spin$/i.test(b.innerText.trim()));
- if(!button)return null;
+ if(globalThis.felGoodStopped||location.origin!==wheelSite||location.pathname!=='/')return {skipped:true};
+ const wheel=document.querySelector('.fortune-wheel-cont');
+ const button=wheel?.querySelector('.fortune-wheel-outer > button');
+ const results=wheel?.querySelector('.fortune-wheel-results');
+ const label=()=>results?.querySelector('h4 span:last-child')?.textContent.trim();
+ if(!button||!results||label()||button.disabled||button.classList.contains('disabled')||
+    !button.getClientRects().length||!/^spin$/i.test(button.innerText.trim()))return {skipped:true};
  realClick(button);
- const results=()=>document.querySelector('.fortune-wheel-results');
- const label=await pollFor(()=>results()?.querySelector('h4 span:last-child')?.textContent.trim(),wait,8500,500);
- if(!label)return null;
- await pollFor(()=>results()&&!results().classList.contains('display-none'),wait,10000,500);
- return {label:label.slice(0,140),text:results()?.querySelector('p')?.textContent.trim().slice(0,250)||''};
+ // A filled but still hidden label is not a successfully displayed result.
+ const shown=await pollFor(()=>{
+  if(globalThis.felGoodStopped)return 'stopped';
+  return results.isConnected&&results.getClientRects().length&&
+   !results.classList.contains('display-none')&&!results.classList.contains('opacity-0')&&label();
+ },wait,22000,500);
+ if(!shown||shown==='stopped')return null;
+ return {label:shown.slice(0,140)};
 }
 async function giftKeys(url,password){
  if(location.href!==url||!validGift(url))return [];
@@ -122,39 +145,81 @@ async function openGift(gift,id){
  }
  await clearPending(id);
 }
+async function wheelStatus(status){
+ const wheelIssue=['unknown','unconfirmed','login','permission','gift'].includes(status);
+ await local.set({wheelCheck:{status,time:Date.now()},wheelIssue});
+}
 async function checkWheel(){
- const {wheel,wheelDay}=await local.get({wheel:false,wheelDay:null});
+ const {wheel,wheelAttempt,wheelPrize}=await local.get({wheel:false,wheelAttempt:null,wheelPrize:null});
  const day=new Date().toDateString();
- if(!wheel||wheelDay===day||!await enabled('IndieGala'))return;
- if(!await chrome.permissions.contains(accessFor('Wheel')))throw Error('Permission');
+ const active=async()=>await enabled('IndieGala')&&(await setting()).wheel;
+ if(!wheel||!await active()||new Date(wheelPrize?.wonAt).toDateString()===day)return;
+ if(!await chrome.permissions.contains(accessFor('Wheel'))){
+  await wheelStatus('permission');return;
+ }
+ const home=wheelSite+'/';
  const library=()=>background(giftLibrary,run=>run(giftList)).catch(()=>null);
- const before=await library();
- const prize=await background(wheelSite+'/',async run=>{
-  const state=await run(wheelReady);
-  if(state==='login'){await recordSession('IndieGala',false);return null}
-  if(!await enabled('IndieGala')||!(await setting()).wheel||state==='unavailable')return null;
-  await local.set({wheelDay:day,wheelIssue:false});
-  if(state==='done')return null;
-  const won=await run(spin);
-  if(!won)throw Error('Wheel');
-  return won;
- });
- if(!prize)return;
- const wonAt=Date.now(),ref='attente:wheel:'+wonAt;
- await local.set({wheelPrize:{...prize,wonAt}});
- const steam=/steam\s*key/i.test(prize.label);
- if(steam)await local.set({[ref]:{title:prize.label,target:'IndieGala',url:giftLibrary,reason:'pendingReasonGiftNotShown',attempted:wonAt}});
- // An unavailable before-snapshot must never turn old gifts into today's wins.
- if(!before)return;
- const known=new Set(before.map(g=>g.url));
- for(let n=0;n<(steam?3:1);n++){
-  if(n)await sleep(5000);
-  if(!await enabled('IndieGala')||!(await setting()).wheel)return;
-  const after=await library();
-  const fresh=after?.filter(g=>!known.has(g.url))||[];
-  if(!fresh.length)continue;
-  for(const [index,gift] of fresh.entries())await openGift(gift,ref+'-'+index);
-  await clearPending(ref);
-  return;
+ const verify=()=>background(home,run=>run(wheelReady,[true])).catch(()=>'unknown');
+ let attempt=wheelAttempt?.day===day?wheelAttempt:null;
+ let before=null;
+ try{
+  if(!attempt){
+   before=await library();
+   if(!await active())return;
+   const result=await background(home,async run=>{
+    const state=await run(wheelReady);
+    if(state!=='ready')return {status:state||'unknown'};
+    if(!await active()||!await chrome.permissions.contains(accessFor('Wheel')))return {status:'stopped'};
+    // Reserve the attempt across service-worker restarts, independently of
+    // success. Never repeat a click whose outcome is unknown.
+    attempt={day,time:Date.now()};
+    await local.set({wheelAttempt:attempt});
+    if(!await active()){
+     await local.remove('wheelAttempt');return {status:'stopped'};
+    }
+    const prize=await run(spin);
+    if(prize?.skipped){
+     await local.remove('wheelAttempt');attempt=null;
+     return {status:'unknown'};
+    }
+    if(typeof prize?.label!=='string'||!prize.label.trim())return {status:'unconfirmed'};
+    attempt.label=prize.label.trim().slice(0,140);
+    await local.set({wheelAttempt:attempt});
+    return {status:'result'};
+   });
+   if(result?.status==='login')await recordSession('IndieGala',false);
+   if(result?.status==='stopped')return;
+   if(result?.status!=='result')return wheelStatus(result?.status||'unknown');
+  }
+  // The site can display an animation even after an unsuccessful request.
+  // Require a second visit showing that the ready link has been consumed.
+  if(!attempt?.label||!await active()||await verify()!=='cooldown')return wheelStatus('unconfirmed');
+  if(!await active())return;
+  const {label,time:wonAt}=attempt;
+  const prize={label,wonAt,confirmed:true};
+  const {wheelHistory}=await local.get({wheelHistory:[]});
+  await local.set({wheelDay:day,wheelPrize:prize,wheelHistory:[prize,...wheelHistory].slice(0,7),
+   wheelIssue:false,wheelCheck:{status:'won',time:Date.now()}});
+  await local.remove('wheelAttempt');
+  if(!/steam\s*key/i.test(label))return;
+  const ref='attente:wheel:'+wonAt;
+  await local.set({[ref]:{title:label,target:'IndieGala',url:giftLibrary,reason:'pendingReasonGiftNotShown',attempted:wonAt}});
+  // Missing before-snapshot (including after a restart) means manual recovery.
+  if(!before)return;
+  const known=new Set(before.map(g=>g.url));
+  for(let n=0;n<3;n++){
+   if(n)await sleep(5000);
+   if(!await active())return;
+   const after=await library();
+   const fresh=after?.filter(g=>!known.has(g.url))||[];
+   if(!fresh.length)continue;
+   for(const [index,gift] of fresh.entries())await openGift(gift,ref+'-'+index);
+   await clearPending(ref);
+   return;
+  }
+ }catch{
+  if(interrupted())return;
+  const {wheelPrize:latest}=await local.get('wheelPrize');
+  await wheelStatus(latest?.wonAt&&latest.wonAt===attempt?.time?'gift':attempt?'unconfirmed':'unknown');
  }
 }

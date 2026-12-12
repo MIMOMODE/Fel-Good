@@ -1,4 +1,4 @@
-Fel Good 1.0 — 12 décembre 2026
+Fel Good 1.1 — 12 décembre 2026
 
 Installation et mise à jour
 
@@ -28,6 +28,14 @@ Lorsqu’une autorisation est nécessaire, acceptez-la une seule fois. Le naviga
 • IndieGala permet les jeux gratuits et, sur demande, un tour de la roue par jour. Le résultat est visible dans les paramètres. Seuls les nouveaux cadeaux identifiés après le tour sont examinés. L’activation des clés Steam est une option séparée. Elle utilise le compte Steam connecté et coche la case d’acceptation de l’accord de souscription Steam. Laissez cette option désactivée si vous préférez confirmer vous-même. Steam et IndieGala doivent être actifs.
 • Prime Gaming utilise Amazon Luna et nécessite un abonnement existant. Aucun abonnement ou essai n’est souscrit. Sélectionnez les destinations dans les paramètres. Amazon Games et Epic peuvent nécessiter une association de comptes. Les codes GOG, Microsoft et Legacy Games sont appliqués à la destination choisie. Pour Microsoft, utilisez l’interrupteur de Collecte. Les destinations Epic Games et GOG exigent que la boutique correspondante soit activée dans Collecte et choisie dans les paramètres Prime. Le catalogue Microsoft et le Game Pass ne sont pas parcourus. Vérifiez les comptes avant toute activation, généralement définitive.
 • Legacy Games utilise l’adresse électronique que vous saisissez. L’adresse est conservée localement et fournie uniquement au formulaire de Legacy Games. La case de newsletter est décochée. Sans adresse valide, le code est conservé pour une validation manuelle. Le bouton Activer ouvre le formulaire lorsqu’un lien est disponible.
+
+Roues
+
+Dans Collecte, cliquez sur Roues. Une fois IndieGala activée dans Collecte et la roue activée dans les paramètres, Vérifier et tourner lance uniquement la roue et le traitement de son éventuel lot. Les options d’activation des clés Steam s’appliquent aussi à cette action. Le bouton ne lance pas une vérification des autres boutiques.
+
+Fel Good affiche un lot après avoir vu le résultat sur IndieGala et vérifié, sur une nouvelle visite, que la roue n’est plus disponible. Il conserve les sept derniers lots confirmés. Un résultat incertain ne déclenche pas un second tour automatique le même jour. Vérifiez alors votre compte et la bibliothèque IndieGala. L’indisponibilité de la roue ne prouve pas qu’un lot a été gagné.
+
+Sur Allkeyshop, ouvrez la roue officielle et effectuez votre tour vous-même. « Tour effectué » sert de repère personnel. Le point de rappel facultatif revient à minuit, heure locale. Le site décide de la disponibilité des tours. Fel Good ne lit pas votre compte Allkeyshop et ne dépense pas vos points.
 
 Collecte silencieuse et codes
 

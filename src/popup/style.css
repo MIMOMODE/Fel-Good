@@ -159,8 +159,8 @@ nav [aria-pressed=true],#settings[aria-pressed=true]{background:var(--soft);colo
 .pending .actions{gap:13px;flex-wrap:wrap;justify-content:flex-start}
 .pending button:hover{text-decoration:underline}
 .pending button:disabled,#catalog-refresh:disabled{opacity:.55}
-#update-dialog,#diagnostic{width:min(520px,92vw);background:var(--surface);color:var(--ink);border-radius:17px;border:1px solid var(--line);padding:26px}
-#update-dialog::backdrop,#diagnostic::backdrop{background:#080718aa;backdrop-filter:blur(3px)}
+#wheels-dialog,#update-dialog,#diagnostic{width:min(520px,92vw);background:var(--surface);color:var(--ink);border-radius:17px;border:1px solid var(--line);padding:26px}
+#wheels-dialog::backdrop,#update-dialog::backdrop,#diagnostic::backdrop{background:#080718aa;backdrop-filter:blur(3px)}
 #problem-help{font-size:13px;line-height:1.5;margin-top:10px}
 #problem-help div{padding:6px 0}
 #preview{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;background:var(--bg);padding:10px;border-radius:9px;font-size:12px;max-height:190px;overflow:auto}
@@ -208,8 +208,29 @@ nav button{border-radius:10px;min-height:34px;padding:5px 16px;color:var(--muted
 .startup-setting{min-height:46px;padding:0 16px 0 3px;font-size:14px;gap:10px;font-weight:550}
 .startup-setting svg{color:var(--muted);width:18px;flex:none}
 .startup-setting input{order:2;margin-left:auto}
-#update{display:inline-flex;align-items:center;gap:6px;min-height:28px;font-weight:650;color:var(--accent)}
-#update svg{width:16px;height:16px}
+#wheels,#update{display:inline-flex;align-items:center;gap:6px;min-height:28px;font-weight:650;color:var(--accent)}
+#wheels:hover,#wheel-details:hover,#wheels-close:hover,#aks-done:hover{text-decoration:underline}
+#wheels[data-due=true]::after{content:"";width:7px;height:7px;background:var(--orange);border-radius:50%}
+#prize[data-state=won],#indie-status[data-state=won],#aks-status[data-done=true]{color:var(--green)}
+#indie-status[data-state=unconfirmed],#prize[data-state=unconfirmed]{color:var(--orange)}
+#indie-status,#prize,#indie-recent{overflow-wrap:anywhere}
+#wheel-details,#wheels-close,#aks-done,#indie-recent summary{color:var(--accent);font-size:14px;font-weight:600}
+#wheel-details{margin-top:10px}
+.wheel-heading,.wheel-reminder,.wheel-buttons,#indie-recent li{display:flex;align-items:center;gap:14px;justify-content:space-between}
+#wheels-dialog section{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+#wheels-dialog h3{font-size:16px;margin:0 0 8px}
+#wheels-dialog p{line-height:1.5}
+.wheel-buttons{margin-top:14px;justify-content:flex-start;flex-wrap:wrap;font-size:14px;gap:12px 18px}
+.wheel-buttons a{font-size:14px}
+#indie-spin,#aks-open{font-weight:650;padding:10px 15px;background:var(--soft);border-radius:10px;color:var(--accent)}
+#indie-spin:disabled{opacity:.6}
+.wheel-reminder,#indie-recent{margin-top:16px;font-size:14px}
+.wheel-reminder{color:var(--muted);cursor:pointer}
+#indie-recent ul{list-style:none;padding:0;margin:8px 0 0}
+#indie-recent li{padding:5px 0}
+#indie-recent time{flex:none;color:var(--muted);font-size:13px}
+@media(max-width:480px){#wheels-dialog{padding:18px}.wheel-buttons{gap:12px}}
+#wheels svg,#update svg{width:16px;height:16px}
 #update-dialog{width:min(430px,92vw)}
 #update-dialog .view-title{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:16px}
 #update-version{color:var(--muted);font-size:13px}

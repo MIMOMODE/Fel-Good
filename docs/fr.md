@@ -41,6 +41,14 @@ Une boutique peut demander une vérification. Terminez-la sur son site. Si un co
 
 Les codes sont souvent à usage unique. Vérifiez le compte connecté avant d’autoriser leur activation. Pour les clés gagnées sur IndieGala, l’activation automatique inclut l’acceptation de l’accord Steam. Prime Gaming exige un abonnement existant. Microsoft sert uniquement à activer certains codes Prime.
 
+## Utiliser les roues
+
+Dans **Collecte**, ouvrez **Roues**. Pour IndieGala, activez la boutique et son option **Roue de la Fortune** dans les paramètres. **Vérifier et tourner** lance uniquement la roue et le traitement des lots selon vos réglages. Fel Good conserve les sept derniers lots confirmés. Si un résultat reste incertain, consultez votre compte et votre bibliothèque avant toute autre tentative.
+
+Pour Allkeyshop, ouvrez la [roue officielle](https://www.allkeyshop.com/blog/reward-program/), tournez-la vous-même puis cliquez sur **Tour effectué**. Le rappel facultatif revient à minuit, heure locale. Ce repère est manuel. Fel Good ne consulte pas votre compte Allkeyshop et ne dépense aucun point.
+
+![Roues avec un exemple de lot IndieGala et le rappel Allkeyshop](screenshots/wheels-fr.png)
+
 ## Mettre à jour
 
 Dans **Collecte**, cliquez sur **Mise à jour**. Fel Good consulte la dernière version stable publiée sur GitHub. Si une version plus récente existe, téléchargez le ZIP proposé, remplacez les fichiers dans le dossier actuel, puis rechargez Fel Good. Gardez le même profil et le même dossier pour retrouver vos réglages et votre historique.
