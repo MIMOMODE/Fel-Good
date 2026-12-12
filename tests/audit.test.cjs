@@ -9,10 +9,11 @@ assert(!manifest.content_security_policy.extension_pages.includes('allkeyshop.co
 assert(!manifest.update_url&&!manifest.externally_connectable&&!manifest.key);
 const extra=["freebies.indiegala.com","luna.amazon.com","luna.amazon.fr","luna.amazon.de","luna.amazon.co.uk","luna.amazon.it","luna.amazon.es","luna.amazon.ca","luna.amazon.nl","luna.amazon.com.be","luna.amazon.pl","luna.amazon.se","account.microsoft.com","www.microsoft.com","www.gamerpower.com"];
 extra.push('feed.eikowagenknecht.com','egs-platform-service.store.epicgames.com','www.indiegala.com','promo.legacygames.com','legacygames.com','www.allkeyshop.com');
+extra.push('api.github.com','release-assets.githubusercontent.com');
 assert.deepEqual(manifest.optional_host_permissions,extra.map(h=>'https://'+h+'/*'));
 for(const path of ['src','assets'].flatMap(dir=>fs.readdirSync(dir,{recursive:true}).map(file=>dir+'/'+file)).filter(n=>/\.(js|html|css|svg)$/.test(n))){
  const code=fs.readFileSync(path,'utf8');
- assert.doesNotMatch(code,/svitspindler|github\.com(?!\/MIMOMODE\/Fel-Good(?:\/issues\/new|\/releases|["'])|\/repos\/MIMOMODE\/Fel-Good\/releases\/latest)|runtime\.id|setUninstallURL|new Function\(|\beval\(|chrome\.management/i);
+ assert.doesNotMatch(code,/svitspindler|github\.com(?!\/\*|\/MIMOMODE\/Fel-Good(?:\/issues\/new|\/releases|["'])|\/repos\/MIMOMODE\/Fel-Good\/releases\/(?:latest|tags\/|assets\/))|runtime\.id|setUninstallURL|new Function\(|\beval\(|chrome\.management/i);
  const page=path.replaceAll('\\','/');
  const wheelLink='https://www.allkeyshop.com/blog/reward-program/';
  if(code.includes('allkeyshop.com')){

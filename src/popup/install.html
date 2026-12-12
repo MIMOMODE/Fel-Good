@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Fel Good</title>
+ <link rel="stylesheet" href="style.css">
+ <link rel="stylesheet" href="install.css">
+</head>
+<body>
+<main id="upgrade">
+ <div class="brand"><img src="../../assets/icone.png" width="36" height="36" alt="">Fel Good</div>
+ <h1 id="title"></h1>
+ <div id="versions"></div>
+ <p role="status" aria-live="polite" id="message"></p>
+ <button id="next-step" hidden></button>
+ <div class="links">
+  <a id="release" href="https://github.com/MIMOMODE/Fel-Good/releases" target="_blank" rel="noreferrer">GitHub ↗</a>
+  <a id="zip" hidden target="_blank" rel="noreferrer"></a>
+  <button id="close-tab"></button>
+ </div>
+</main>
+<script src="../update-folder.js"></script>
+<script src="messages.js"></script>
+<script src="updates.js"></script>
+<script src="install.js"></script>
+</body></html>

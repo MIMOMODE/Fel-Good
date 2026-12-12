@@ -1,5 +1,5 @@
-// GitHub permits cross-origin reads of public releases. Never send sign-in
-// cookies, request native access, or execute anything returned by the API.
+// The initial check is anonymous. Chrome asks for file and download access
+// in a stable extension page only when a newer release exists.
 const releasesURL='https://github.com/MIMOMODE/Fel-Good/releases';
 const latestRelease='https://api.github.com/repos/MIMOMODE/Fel-Good/releases/latest';
 
@@ -35,7 +35,8 @@ async function findUpdate(manifest){
  });
  if(response.status===404)return {status:'missing'};
  if(!response.ok)throw Error('GitHub unavailable');
- return checkRelease(await response.json(),manifest);
+ const release=await response.json();
+ return {...checkRelease(release,manifest),release};
 }
 
 function bindUpdates(){
@@ -61,8 +62,16 @@ function bindUpdates(){
   const manifest=chrome.runtime.getManifest();
   $('#update-version').textContent='Fel Good '+manifest.version;
   display({status:'check'});
-  try{display(await findUpdate(manifest))}
-  catch{display({status:'error'})}
+  try{
+   const info=await findUpdate(manifest);
+   if(info.status==='available'&&manifest.background.service_worker&&!manifest.update_url&&
+      typeof showDirectoryPicker==='function'&&typeof DecompressionStream==='function'){
+    const ticket=crypto.randomUUID();
+    await chrome.storage.session.set({updateRequest:{ticket,version:info.version,time:Date.now()}});
+    await chrome.tabs.create({url:chrome.runtime.getURL('src/popup/install.html')+'#'+ticket});
+    dialog.close();
+   }else display(info);
+  }catch{display({status:'error'})}
   finally{checking=false}
  }
  $('#update').onclick=retry.onclick=check;

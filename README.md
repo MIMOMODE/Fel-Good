@@ -107,7 +107,13 @@ Fel Good saves the attempt in your browser profile before clicking. Restarting t
 
 ## Updates and privacy
 
-Click **Update** at the bottom of Collect to check the latest stable GitHub release. When a newer version is available, download the ZIP, extract it over the same folder and click **Reload** on the extension card. Keeping the folder and browser profile preserves the extension’s local data. Avoid running two copies at once.
+**Coming from 1.2.1 or earlier?** Extract the Chrome ZIP over your existing Fel Good folder and click **Reload** on its card in `chrome://extensions` once. Leave Developer mode on. Keeping the same folder and profile preserves your settings and history.
+
+From 1.2.2 onward, click **Update** at the bottom of Collect. If Chrome finds a newer stable version, Fel Good downloads the release, checks the ZIP against GitHub’s SHA-256 digest, replaces the changed files and reloads itself. Nothing is installed when you’re up to date.
+
+The first time an update is available, allow the GitHub downloads and select the **same Fel Good folder** you loaded in Chrome. Choose the folder containing `manifest.json`. Chrome may ask again if the permission expires. Fel Good stops if the folder belongs to another copy or if installing would overwrite local edits. Keep a backup of any edits before updating by hand.
+
+Firefox and browsers without folder access still offer the ZIP for manual installation. If a new version requires extra browser permissions, install it manually after reviewing the changes.
 
 Fel Good keeps settings, recent checks, pending items and claim history in the browser profile. Store requests use your existing sessions. Optional feeds and artwork come from external sites. The update check contacts GitHub only when you click it and sends no store credentials. No separate Windows helper, Git installation or GitHub account is required.
 

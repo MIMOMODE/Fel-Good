@@ -1,12 +1,16 @@
-Fel Good 1.2.1 — 12 décembre 2026
+Fel Good 1.2.2 — 12 décembre 2026
 
 Installation et mise à jour
 
 Chrome 116 ou version ultérieure. Dans chrome://extensions, activez le mode développeur, puis « Charger l’extension non empaquetée ». Sélectionnez le dossier qui contient manifest.json. Si Fel Good est déjà installé, gardez son dossier, remplacez les fichiers et cliquez sur Actualiser. Utiliser le même profil et le même chemin permet de conserver les données locales. Évitez deux installations actives à la fois.
 
-Le bouton Mise à jour interroge GitHub Releases à la demande. Il indique si une nouvelle version stable est disponible et propose le ZIP de votre navigateur. Téléchargez-le, décompressez-le dans le même dossier et rechargez l’extension. Aucun utilitaire externe n’est nécessaire. Si vous développez sur une copie Git, conservez vos sources et utilisez Git pour changer de version.
+À partir de la 1.2.2, laissez le mode développeur activé et cliquez sur Mise à jour dans Collecte. Si une version stable plus récente existe, Fel Good télécharge le ZIP, vérifie son empreinte SHA-256 publiée par GitHub, remplace les fichiers concernés et se recharge. Si vous êtes à jour, aucun fichier n’est modifié.
 
-Firefox 142 ou version ultérieure. Utilisez le paquet Firefox généré avec node scripts/build.mjs. Pour un essai temporaire, ouvrez about:debugging, sélectionnez Ce Firefox, puis chargez le manifest.json extrait de ce paquet. Le paquet local n’est pas signé.
+Lors de la première mise à jour disponible, autorisez les téléchargements depuis GitHub et sélectionnez le dossier déjà chargé dans Chrome, celui qui contient manifest.json. Chrome peut redemander l’accès au dossier. L’installation s’arrête si vous choisissez une autre copie ou si des modifications locales risquent d’être écrasées.
+
+Sur Firefox, si le navigateur bloque l’écriture ou si la nouvelle version demande des permissions supplémentaires, utilisez le lien vers le ZIP pour une installation manuelle. Sauvegardez vos éventuelles modifications avant de remplacer les fichiers.
+
+Firefox 142 ou version ultérieure. Décompressez Fel-Good-firefox.zip. Pour un essai temporaire, ouvrez about:debugging, sélectionnez Ce Firefox, puis chargez le manifest.json extrait de ce paquet. Le paquet local n’est pas signé.
 
 Premiers pas
 

@@ -1,0 +1,10 @@
+body{display:grid;min-height:100vh;align-items:center;padding:32px 20px}
+#upgrade{margin:auto;width:min(100%,500px);padding:34px;background:var(--surface);border:1px solid var(--line);border-radius:20px}
+.brand{font-weight:750;font-size:19px;display:flex;align-items:center;gap:12px;color:var(--accent);margin-bottom:32px}
+#versions{color:var(--muted);font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}
+#message{margin:22px 0;line-height:1.65}
+#message[aria-busy=true]:before{display:inline-block;content:"";width:12px;height:12px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;margin-right:10px;animation:spin .9s linear infinite}
+#message[data-state=installed]{color:var(--green)}
+#next-step{padding:12px 18px;border-radius:11px;background:var(--soft);color:var(--accent);font-weight:650}
+.links{display:flex;flex-wrap:wrap;align-items:center;gap:18px;border-top:1px solid var(--line);padding-top:20px;margin-top:28px}
+#close-tab{margin-left:auto;font-size:14px;font-weight:600}

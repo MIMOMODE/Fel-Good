@@ -71,6 +71,12 @@ Fel Good mémorise la tentative dans ce profil avant le clic. Même en cas de re
 
 ## Mettre à jour
 
-Dans **Collecte**, cliquez sur **Mise à jour**. Fel Good consulte la dernière version stable publiée sur GitHub. Si une version plus récente existe, téléchargez le ZIP proposé, remplacez les fichiers dans le dossier actuel, puis rechargez Fel Good. Gardez le même profil et le même dossier pour retrouver vos réglages et votre historique.
+**Si vous utilisez la 1.2.1 ou une version antérieure**, décompressez le ZIP Chrome dans le dossier actuel de Fel Good et cliquez une fois sur **Actualiser** dans `chrome://extensions`. Gardez le mode développeur activé, le même dossier et le même profil pour conserver vos réglages et votre historique.
+
+À partir de la 1.2.2, cliquez sur **Mise à jour** dans **Collecte**. Si une version stable plus récente existe, Fel Good télécharge le ZIP, vérifie son empreinte SHA-256 publiée par GitHub, remplace les fichiers concernés et se recharge. Si vous êtes à jour, aucun fichier n’est modifié.
+
+Lors de la première mise à jour disponible, autorisez les téléchargements depuis GitHub et sélectionnez **le dossier déjà chargé dans Chrome**, celui qui contient `manifest.json`. Chrome peut redemander l’accès au dossier. L’installation s’arrête si vous choisissez une autre copie ou si des modifications locales risquent d’être écrasées.
+
+Sur Firefox, si le navigateur bloque l’écriture ou si la nouvelle version demande des permissions supplémentaires, utilisez le lien vers le ZIP pour une installation manuelle. Sauvegardez vos éventuelles modifications avant de remplacer les fichiers.
 
 Le [guide détaillé](LISEZ-MOI.txt) décrit les permissions, les codes et les sources complémentaires. Pour signaler un problème, vérifiez l’aperçu du diagnostic avant d’ouvrir le formulaire GitHub. Ne publiez ni adresse personnelle ni code d’activation.

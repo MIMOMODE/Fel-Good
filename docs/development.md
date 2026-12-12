@@ -41,4 +41,12 @@ Use a clean output directory for a release. To test a separate build, pass a dir
 
 The [release workflow](../.github/workflows/release.yml) checks the tag against the manifest, runs the tests and publishes both browser ZIPs with `SHA256SUMS.txt`. The names `Fel-Good-chrome.zip` and `Fel-Good-firefox.zip` are used by the download links and the update checker. Keep them stable.
 
-Download the published archives and check the hashes. Each ZIP must contain `manifest.json` at the top level. Verify that the Update button reports the current version. The checker only reads the latest stable release and never runs downloaded code.
+Download the published archives and check the hashes. Each ZIP must contain `manifest.json` at the top level. Verify that the Update button reports the current version. In Firefox, verify that a newer version still links to the manual download.
+
+## Testing Chrome updates
+
+Use a separate unpacked copy of an official Chrome release and keep Developer mode enabled. Click **Update**, grant access to the two GitHub origins and select the loaded folder. After the reload, check the version on the extension card and confirm an existing preference survived. Try again with a second copy of the same release to check that selecting the wrong folder stops the update.
+
+The installation tab handles browser prompts. The worker verifies the GitHub asset IDs, version, paths, SHA-256 digests and required permissions before writing. It fetches the current ZIP as a baseline for local edits. Keep previous assets available. A short-lived text file read through the extension URL confirms which copy Chrome loaded.
+
+The worker writes changed files only, reads them back and commits the manifest last. It attempts to undo completed writes on an error. A browser crash or power loss can interrupt this process. Re-extract the official package if recovery fails. Development files and obsolete files outside the new package stay untouched. Use Git to keep a development checkout in sync with the repository.

@@ -1,5 +1,5 @@
 // Fel Good • GPL-3.0
-importScripts('../config.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','allkeyshop.js','access.js');
+importScripts('../config.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','allkeyshop.js','access.js','../update-folder.js','../popup/updates.js','archive.js','install-release.js');
 const local=chrome.storage.local;
 const shops=stores;
 let runId=0,stopping=false,currentShop=null,currentWheel=null,stepController;
@@ -484,7 +484,7 @@ async function scan(shop,hints=[],force=false,listOnly=false){
  }
  await status(shop,failed?failed+' à vérifier en boutique':added?result:unverified?'Offres à vérifier dans Radar':'Déjà dans la bibliothèque');
 }
-let busy=false,resetting=false;
+let busy=false,resetting=false,installing=false;
 const jobs=new Set();
 function track(job){
  jobs.add(job);
@@ -493,7 +493,7 @@ function track(job){
  return job;
 }
 function check(force=false,listOnly=false,only=null,wheelOnly=false){
- if(resetting)return Promise.resolve();
+ if(resetting||installing)return Promise.resolve();
  return track(runScan(force,listOnly,only,wheelOnly));
 }
 async function runScan(force,listOnly,only,wheelOnly){
@@ -636,7 +636,7 @@ async function endWelcome(){
 }
 async function automaticCheck(){
  const now=Date.now();
- if(resetting||now-lastAutomatic<60000)return;
+ if(resetting||installing||now-lastAutomatic<60000)return;
  const {autoClaim,enabled,aksSpin,firstAt}=await local.get({...defaults,firstAt:null});
  if(!autoClaim||(!enabled.length&&!aksSpin)||firstAt>now)return;
  if(busy){
@@ -684,6 +684,7 @@ async function resetData(){
   await chrome.alarms.clear('premiereConnexion');
   await chrome.alarms.clear('prise');
   await chrome.alarms.clear('offline');
+  if(typeof updateFolder==='function')await updateFolder(null).catch(()=>{});
   await chrome.storage.session.clear();
   await local.clear();
   await chrome.action.setBadgeText({text:''});
@@ -693,6 +694,14 @@ async function resetData(){
  }finally{resetting=false}
 }
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
+ if(m?.installRelease){
+  if(typeof runInstaller!=='function'||s.url?.split('#')[0]!==chrome.runtime.getURL(updatePage)||
+    busy||resetting||installing||jobs.size){reply({status:'busy'});return}
+  installing=true;
+  void runInstaller(m.installRelease,reply);
+  return true;
+ }
+ if(installing){reply(false);return}
  if(m==='reset-data'){
   if(s.url!==chrome.runtime.getURL('src/popup/panel.html')){reply(false);return}
   resetData().then(reply,()=>reply(false));return true;
@@ -930,7 +939,7 @@ async function observeStore(tab){
  }
 }
 chrome.tabs.onUpdated?.addListener((id,change,tab)=>{
- if(workTabs.has(id)||resetting||change.status!=='complete'||!tab.url)return;
+ if(workTabs.has(id)||resetting||installing||change.status!=='complete'||!tab.url)return;
  if(isRewardsPage(tab.url))void track(observeRewards(tab)).catch(()=>{});
  else if(tab.active&&storeOf(tab.url))void track(observeStore(tab)).catch(()=>{});
 });
