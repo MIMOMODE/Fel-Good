@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fel Good</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<template id="logo-0"><svg viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="2"><circle cx="21" cy="11" r="7"/><circle cx="21" cy="11" r="4"/><circle cx="10" cy="22" r="5"/><path d="M1 16l10 5m1-3 4-9m-2 13 8-5" stroke-width="4"/></svg></template>
+<template id="logo-1"><svg viewBox="0 0 30 32"><path fill="white" d="M3 2h24v23l-12 5-12-5z"/><text x="15" y="16" text-anchor="middle" font-size="10" font-family="Arial" font-weight="900">EPIC</text><path d="M9 20h12" stroke="black" stroke-width="2"/></svg></template>
+<template id="logo-2"><span>GOG</span></template>
+<template id="logo-3"><span>IG</span></template>
+<template id="logo-4"><span>prime</span></template>
+<template id="logo-5"><span class="windows"></span></template>
+<header><div class="word"><svg width="29" height="29" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#5837d8"/><path fill="white" d="M7 10h18v5H7zm2 7h14v8H9z"/><path stroke="#5837d8" stroke-width="3" d="M16 10v16"/><path stroke="white" stroke-width="2" fill="none" d="M16 11Q8 10 11 6Q14 4 16 11Q17 4 21 6Q24 10 16 11"/></svg>Fel Good</div>
+<nav aria-label="Navigation"><button id="home">Collecte</button><button id="more">Radar</button><button id="history">Historique <span id="count"></span></button></nav><button id="settings" title="Paramètres" aria-label="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h5m4 0h9M3 18h10m4 0h4M3 12h1m4 0h13"/><circle cx="10" cy="6" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg></button><button id="theme" aria-label="Changer de thème" title="Changer de thème"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 14A9 9 0 1 1 10 3a7 7 0 0 0 11 11"/></svg></button>
+<a href="panel.html#home" id="expand" target="_blank" rel="noopener" aria-label="Ouvrir dans un onglet" title="Ouvrir dans un onglet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg></a></header>
+<main id="collect">
+<section class="hero"><div class="sky" aria-hidden="true"><i></i><i></i><i></i><img src="../../assets/claw.svg" alt=""></div><button id="mode" role="switch"></button><h1 id="headline"></h1><p id="next"></p></section>
+<div class="title"><h2 data-t="storesLabel">Boutiques</h2><label class="clock"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg><span class="sr">Fréquence</span><select id="hours"><option value="0">Au démarrage uniquement</option><option value="1">Chaque heure</option><option value="6">Toutes les 6 h</option><option value="12">Toutes les 12 h</option><option value="24">Chaque jour</option></select><select id="daily-hour" hidden></select></label></div>
+<div id="shops"></div>
+<div class="collect-controls">
+<label class="startup-setting"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v9M6 6a9 9 0 1 0 12 0"/></svg><input type="checkbox" role="switch" id="check-startup" aria-describedby="startup-note"><span data-t="frequencyBrowserStart">Vérifier au démarrage de Chrome</span></label>
+<small id="startup-note" class="sr"></small>
+<div class="scan-actions"><button id="scan" aria-live="polite">
+<progress id="meter" max="1" value="0" aria-hidden="true"></progress>
+<svg class="refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7"/></svg>
+<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>
+<svg class="notice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5m0 4v.1M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0"/></svg>
+<span>Récupérer maintenant</span><b id="fraction"></b></button><button id="cancel" hidden>Annuler</button></div>
+</div>
+<section id="tasks" hidden><b data-t="pendingTitle">Activation à vérifier</b><div id="pending"></div></section>
+<aside id="onboarding" hidden><b></b><p></p><button id="got-it"></button></aside>
+<footer><span id="last"></span><button id="update"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 0 0-14-3L4 9m0-5v5h5M4 14a8 8 0 0 0 14 3l2-2m0 5v-5h-5"/></svg><span data-t="updateTitle">Mise à jour</span></button><button id="report" data-t="reportProblemFooter">Signaler un problème</button><a href="../../docs/LISEZ-MOI.txt" target="_blank">Aide</a></footer>
+</main>
+<main id="radar" hidden>
+<h1 class="view-title"><i class="pulse" aria-hidden="true"></i>Radar</h1>
+<div class="catalog-tools"><select id="catalog-store"></select><button id="catalog-refresh" data-t="refresh">Actualiser</button></div>
+<p id="catalog-state" role="status"></p><div id="catalog"></div>
+<details id="upcoming" open><summary></summary><div id="future"></div></details>
+<details id="feeds"><summary data-t="sources">Sources complémentaires</summary>
+<label class="source"><input type="checkbox" id="extended">FreeSteamGames <small>Vérifications automatiques</small></label>
+<label class="source"><input type="checkbox" id="loot">LootScraper <small>Steam et Epic Games</small></label>
+<div class="results"><span id="source-state" role="status"></span><button id="refresh-feeds">Actualiser</button></div>
+<div id="leads"></div>
+</details><details id="other"><summary>Autres plateformes</summary>
+<p>Offres à récupérer manuellement via GamerPower. Vérifiez le prix en boutique.</p><button id="load">Consulter GamerPower</button><div id="offers"></div>
+<a target="_blank" rel="noreferrer" href="https://www.gamerpower.com/">GamerPower ↗</a></details>
+<footer><a href="https://www.freesteamgames.now/feeds/" target="_blank" rel="noreferrer">FreeSteamGames ↗</a><a href="https://eikowagenknecht.com/lootscraper/" target="_blank" rel="noreferrer">LootScraper ↗</a></footer>
+</main>
+<main id="library" hidden>
+<h1 class="view-title"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h4v14H3zM10 5h4v14h-4zm7 1 3-1 3 13-3 1z"/></svg>Jeux récupérés</h1>
+<div class="filters">
+<select id="history-store" aria-label="Filtrer par boutique"></select>
+<input id="search" type="search" placeholder="Rechercher un jeu" aria-label="Rechercher un jeu ou une boutique">
+</div>
+<div class="results"><span id="matches" role="status"></span><button id="reset-history" hidden>Effacer les filtres</button></div>
+<div id="list"></div>
+</main>
+<main id="options" hidden>
+<div class="view-title"><h1 data-t="settingsTab">Paramètres</h1><select id="language" aria-label="Langue"></select></div>
+<section class="preferences">
+ <div class="store-options" data-shop="Steam">
+ <h2>Steam</h2>
+ <label><span data-t="steamMinRatingLabel">Note min.</span><select id="steamMinimum"></select></label>
+ <small data-t="steamMinRatingTooltip"></small>
+ </div>
+ <div class="store-options" data-shop="Epic Games">
+ <h2>Epic Games</h2>
+ <label><span data-t="epicSales"></span><input type="checkbox" id="epicSalesOn"></label>
+ <label><span data-t="epicAndroid"></span><input type="checkbox" id="android"></label>
+ <label><span data-t="epicIos"></span><input type="checkbox" id="ios"></label>
+ <label><span data-t="showEpic"></span><input type="checkbox" id="interactiveEpic"></label>
+ </div>
+ <div class="store-options" data-shop="IndieGala">
+ <h2>IndieGala</h2>
+ <label><span data-t="indieGalaWheel"></span><input type="checkbox" id="wheel"></label>
+ <label><span><span data-t="autoKeys"></span><small id="steam-required"></small></span><input type="checkbox" id="steamKeys"></label>
+ <small id="prize"></small><small id="key-result"></small>
+ </div>
+ <div class="store-options" data-shop="Prime Gaming">
+ <h2>Prime Gaming</h2>
+ <small data-t="primeClaimOffersFor"></small><div id="destinations"></div>
+ <small id="microsoft-route"></small><small class="warn" id="prime-hint"></small>
+ <div id="legacy" hidden><label><span data-t="legacyEmailLabel"></span><input id="legacyEmail" type="email" maxlength="254" autocomplete="off" placeholder="you@example.com"></label>
+ <small id="email-note"></small></div>
+ </div>
+</section>
+<footer><button id="reset-data" data-t="reset">Réinitialiser</button><button id="options-done" data-t="dialogClose">Fermer</button></footer>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="update-dialog" aria-labelledby="update-title" aria-describedby="update-status">
+ <div class="view-title"><h2 id="update-title" data-t="updateTitle">Mise à jour</h2><span id="update-version"></span></div>
+ <p id="update-status" role="status" aria-live="polite"></p>
+ <div class="actions">
+  <a id="repository" href="https://github.com/MIMOMODE/Fel-Good/releases" target="_blank" rel="noreferrer">GitHub ↗</a>
+  <a id="update-help" href="../../docs/LISEZ-MOI.txt" target="_blank" data-t="help" hidden></a>
+  <button id="update-close" data-t="dialogClose"></button>
+  <button id="update-retry" data-t="healthRetry" hidden></button>
+  <a id="update-action" target="_blank" rel="noreferrer" data-t="updateDownload" hidden></a>
+ </div>
+</dialog>
+<dialog id="diagnostic" aria-labelledby="problem"><h2 id="problem"></h2>
+<p id="problem-help"></p><pre id="preview"></pre>
+<div class="actions"><button id="close-report" data-t="dialogClose"></button><button id="retry-shop" data-t="healthRetry"></button><button id="copy-report" data-t="pendingCopy"></button><a rel="noreferrer" target="_blank" id="github">GitHub ↗</a></div>
+</dialog>
+<dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-copy">
+ <h2 id="reset-title">Réinitialiser Fel Good ?</h2>
+ <div id="reset-copy">
+  <p>La collecte en cours s’arrêtera. L’historique, les activations en attente, le cache et tes réglages seront effacés définitivement.</p>
+  <p>Tes jeux et tes connexions aux boutiques seront conservés. La collecte reprendra au démarrage de Chrome et toutes les 6 h pour Steam, Epic Games et GOG.</p>
+ </div>
+ <p id="reset-message" role="status" hidden></p>
+ <div class="reset-actions"><button id="reset-back" autofocus>Annuler</button><button id="reset-confirm">Tout effacer</button></div>
+</dialog><script src="../config.js"></script><script src="radar.js"></script><script src="messages.js"></script><script src="panel.js"></script><script src="updates.js"></script><script src="options.js"></script></body></html>

@@ -1,0 +1,48 @@
+Fel Good 1.0 — 12 décembre 2026
+
+Installation et mise à jour
+
+Chrome 116 ou version ultérieure. Dans chrome://extensions, activez le mode développeur, puis « Charger l’extension non empaquetée ». Sélectionnez le dossier qui contient manifest.json. Si Fel Good est déjà installé, gardez son dossier, remplacez les fichiers et cliquez sur Actualiser. Utiliser le même profil et le même chemin permet de conserver les données locales. Évitez deux installations actives à la fois.
+
+Le bouton Mise à jour interroge GitHub Releases à la demande. Il indique si une nouvelle version stable est disponible et propose le ZIP de votre navigateur. Téléchargez-le, décompressez-le dans le même dossier et rechargez l’extension. Aucun utilitaire externe n’est nécessaire. Si vous développez sur une copie Git, conservez vos sources et utilisez Git pour changer de version.
+
+Firefox 142 ou version ultérieure. Utilisez le paquet Firefox généré avec node scripts/build.mjs. Pour un essai temporaire, ouvrez about:debugging, sélectionnez Ce Firefox, puis chargez le manifest.json extrait de ce paquet. Le paquet local n’est pas signé.
+
+Premiers pas
+
+Connectez-vous aux boutiques dans le même profil. Steam, Epic Games et GOG sont actifs par défaut. La première installation consulte les catalogues puis attend 30 minutes avant de lancer la collecte. Le bouton Récupérer la lance immédiatement. Pour suspendre l’automatisation sans changer les boutiques, cliquez sur le bouton vert dans la bannière. Une collecte manuelle reste possible. Annuler interrompt un passage en cours. Les opérations déjà envoyées ne peuvent pas être annulées.
+
+Choisissez un passage au démarrage uniquement, toutes les 1, 6 ou 12 heures, ou une fois par jour. Le réglage quotidien accepte une heure locale précise, de 0 h à 23 h. Sans heure précise, le délai est de 24 heures. L’interrupteur de démarrage ajoute un passage indépendant, même avant l’heure choisie. Après une mise en veille, un seul rattrapage est prévu. Le navigateur doit fonctionner. Si toutes les boutiques sont injoignables, un nouvel essai est prévu après 15 minutes en mode périodique.
+
+Le bouton à curseurs, à côté du thème, ouvre les paramètres et le sélecteur de langue. Le français reste la langue initiale. Les noms des jeux, les pages des boutiques et les détails techniques peuvent rester dans leur langue d’origine.
+
+Boutiques
+
+Utilisez Collecte pour activer ou désactiver une boutique. Ses options deviennent inactives tant qu’elle est désactivée. Fel Good conserve vos réglages personnels. Dans les paramètres, le lien Collecte ramène à l’interrupteur correspondant.
+
+Lorsqu’une autorisation est nécessaire, acceptez-la une seule fois. Le navigateur peut fermer la fenêtre pendant la demande. Fel Good enregistre alors votre choix en arrière-plan et tente de rouvrir la même vue. Vous pouvez aussi ouvrir Fel Good dans un onglet avec le bouton d’agrandissement.
+
+• Steam recherche les jeux offerts à conserver. Le seuil facultatif utilise le pourcentage d’avis positifs sur toute la durée de vie du jeu, toutes langues confondues. L’API sert de secours. Un jeu sans avis est exclu si un seuil est choisi. Si les deux sources sont injoignables, la collecte reste possible et Radar indique que la note est indisponible.
+• Epic Games consulte la sélection hebdomadaire et, au choix, les promotions temporaires à −100 %, Android et iOS (Union européenne pour iOS). Les deux options mobiles partagent une autorisation. Une source indisponible est signalée dans Radar. Fel Good vérifie les montants et bloque une commande ambiguë. L’option de vérification interactive amène la fiche Epic au premier plan et attend jusqu’à 15 minutes que vous terminiez le contrôle sur cette fiche. Vous restez responsable des CAPTCHA, de l’âge et des accords. Une page différente interrompt la reprise.
+• GOG utilise le cadeau officiel. Les offres signalées par des sources tierces restent indicatives.
+• IndieGala permet les jeux gratuits et, sur demande, un tour de la roue par jour. Le résultat est visible dans les paramètres. Seuls les nouveaux cadeaux identifiés après le tour sont examinés. L’activation des clés Steam est une option séparée. Elle utilise le compte Steam connecté et coche la case d’acceptation de l’accord de souscription Steam. Laissez cette option désactivée si vous préférez confirmer vous-même. Steam et IndieGala doivent être actifs.
+• Prime Gaming utilise Amazon Luna et nécessite un abonnement existant. Aucun abonnement ou essai n’est souscrit. Sélectionnez les destinations dans les paramètres. Amazon Games et Epic peuvent nécessiter une association de comptes. Les codes GOG, Microsoft et Legacy Games sont appliqués à la destination choisie. Pour Microsoft, utilisez l’interrupteur de Collecte. Les destinations Epic Games et GOG exigent que la boutique correspondante soit activée dans Collecte et choisie dans les paramètres Prime. Le catalogue Microsoft et le Game Pass ne sont pas parcourus. Vérifiez les comptes avant toute activation, généralement définitive.
+• Legacy Games utilise l’adresse électronique que vous saisissez. L’adresse est conservée localement et fournie uniquement au formulaire de Legacy Games. La case de newsletter est décochée. Sans adresse valide, le code est conservé pour une validation manuelle. Le bouton Activer ouvre le formulaire lorsqu’un lien est disponible.
+
+Collecte silencieuse et codes
+
+Fel Good privilégie les vérifications directes. Lorsqu’une page est nécessaire, il essaie une fenêtre réduite puis un onglet inactif. Une icône peut apparaître dans la barre des tâches. Laissez les onglets temporaires travailler, sauf si une intervention vous est demandée. Les passages planifiés réutilisent pendant 12 heures au plus les confirmations de la session. Une collecte manuelle vérifie à nouveau les offres.
+
+Une activation incomplète laisse une ligne sous les boutiques. Vous pouvez copier le code, ouvrir la boutique, réessayer ou retirer le rappel. Les codes restent dans le stockage de session du navigateur. Après redémarrage, utilisez Actualiser pour tenter de relire le code à sa source. Le lien d’origine reste disponible. L’accès au même compte est nécessaire. Les codes Prime sont réessayés aux passages suivants si la destination reste active. Retirer le rappel supprime le code de session et arrête ses tentatives.
+
+Radar, historique et diagnostic
+
+Radar liste les offres actuelles et à venir des boutiques activées. Actualiser relit les catalogues sans lancer la collecte ni la roue. Les prix et la disponibilité dépendent de la région et peuvent changer. Les illustrations sont chargées depuis les réseaux de diffusion des boutiques sans identifiants ni référent. Le filtre par boutique et la visibilité des offres à venir sont mémorisés.
+
+Les sources complémentaires FreeSteamGames et LootScraper proposent des pistes que Steam et Epic vérifient en boutique. GamerPower est consulté uniquement sur demande. Ses liens sont à vérifier et à utiliser manuellement. Aucun achat n’est lancé depuis Radar.
+
+L’historique local contient les ajouts confirmés. Les comptes du même profil partagent cet historique. Un point d’exclamation indique un problème ou un code en attente. Cliquez sur un état souligné pour voir les détails et réessayer la boutique. Signaler un problème affiche un aperçu avec la version, les heures et les états techniques des derniers passages. Copier garde le rapport local. Le lien GitHub transmet ce résumé à GitHub dans l’adresse du formulaire. Seul votre envoi manuel publie le ticket.
+
+Les mots de passe des comptes ne sont pas demandés. Les réglages, confirmations, rappels, catalogues et les 15 derniers résumés de collecte sont conservés dans le profil. La réinitialisation les efface et rétablit les choix initiaux. Aucun suivi d’audience. Les modifications des boutiques ou une connexion expirée peuvent interrompre une collecte.
+
+Logiciel libre sous GNU GPL version 3. Voir LICENSE et NOTICE.txt. Tests locaux avec Node.js 22 ou plus récent, via node --test tests/*.test.cjs. Le dossier source fonctionne directement dans Chrome.

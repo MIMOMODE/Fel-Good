@@ -1,0 +1,23 @@
+const script=require('./source.cjs');
+const assert=require('node:assert/strict'),vm=require('node:vm');
+const src=script('panel');
+const code=src.slice(src.indexOf('function headerSessionFromText'),src.indexOf('async function refreshSessions'));
+const context={AbortSignal,storePages:{IndieGala:'https://freebies.indiegala.com/'}};
+vm.runInNewContext(code,context);
+const read=context.headerSessionFromText;
+const noise='<style>body{display:none}</style><!-- <b id="account_pulldown"> --><script>const s="<i id=account_pulldown>"</script><img style="color:red" onerror="throw 1">';
+const login='<div id="global_actions"><a href="https://store.steampowered.com/login/?next=x">Log in</a></div>';
+assert.equal(read('Steam',noise+login),false);
+assert.equal(read('Steam',noise+'<span id="account_pulldown">'),true);
+assert.equal(read('Steam',noise),null);
+assert.equal(read('IndieGala',noise+"<div class='right header-top-user'><div class='header-top-notlogged'>"),false);
+assert.equal(read('IndieGala',noise+'<div class="header-top-user">'),true);
+assert.equal(read('IndieGala',noise),null);
+assert.doesNotMatch(code,/innerHTML|DOMParser|createElement|insertAdjacentHTML/);
+(async()=>{
+ context.fetch=async()=>({ok:true,text:async()=>noise+login});
+ assert.equal(await context.publicHeaderSession('Steam'),false);
+ context.fetch=async()=>({ok:true,text:async()=>noise+'<div class="header-top-user">'});
+ assert.equal(await context.publicHeaderSession('IndieGala'),true);
+ console.log('OK: no DOM access for remote HTML; signed-in, signed-out and unknown states.');
+})();

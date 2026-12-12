@@ -1,0 +1,40 @@
+# Working on Fel Good
+
+Use a separate browser profile for development. The first automatic claim is scheduled 30 minutes after installation. Pause auto-claim before signing in to a store if you only need to test the interface.
+
+## Where to look
+
+| Path | Responsibility |
+| --- | --- |
+| `manifest.json` | Chrome entry points, content policy, required and optional access |
+| `src/config.js` | Shared defaults, store URLs, permissions and account state |
+| `src/background/` | Scheduling, scan cancellation, store tabs, optional permissions and discovery |
+| `src/stores/` | Store-specific page parsing, price checks and redemption steps |
+| `src/popup/` | Collection panel, Radar, settings, translations, diagnostics and release checks |
+| `assets/` | Extension icon and original interface artwork |
+| `tests/` | Offline Node tests with simulated browser events and store responses |
+| `scripts/build.mjs` | Chrome package and Firefox manifest and API conversion |
+| `docs/` | User guides, release notes and screenshots |
+
+## Run locally
+
+Load the repository root as an unpacked extension in Chrome. Run these commands from the root with Node.js 22 or newer.
+
+```sh
+node --test tests/*.test.cjs
+node scripts/build.mjs
+```
+
+Use a clean output directory for a release. To test a separate build, pass a directory as the first argument to the build script. The Firefox package uses background scripts and the promise-based browser API. Load its manifest from the generated `firefox` directory.
+
+## Before publishing
+
+1. Run the tests. Check both generated manifests and load the Chrome build in a fresh profile.
+2. Open a store switch, check its settings and disable it again. Verify a denied permission leaves the option off.
+3. Open Radar and History. Try both a narrow popup and the full tab. Check that the report preview excludes account details, game keys and gift links.
+4. Update the numeric version in `manifest.json` and write the release notes in `docs/release.md`.
+5. Tag the reviewed commit with a lowercase `v` followed by the manifest version. Push the branch and that tag. For example, a manifest version of `1.1` uses the tag `v1.1`.
+
+The [release workflow](../.github/workflows/release.yml) checks the tag against the manifest, runs the tests and publishes both browser ZIPs with `SHA256SUMS.txt`. The names `Fel-Good-chrome.zip` and `Fel-Good-firefox.zip` are used by the download links and the update checker. Keep them stable.
+
+Download the published archives and check the hashes. Each ZIP must contain `manifest.json` at the top level. Verify that the Update button reports the current version. The checker only reads the latest stable release and never runs downloaded code.

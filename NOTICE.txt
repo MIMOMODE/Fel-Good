@@ -1,0 +1,25 @@
+Fel Good 1.0
+Copyright 2026 MIMOMODE and contributors
+GNU General Public License, version 3. See LICENSE.
+
+Fel Good is an independent adaptation of Free Game Claimer, copyright
+spin311 and contributors. The source snapshots used in this work are
+https://github.com/spin311/epic-free-games-claim/tree/3d091e15d45e86c1a1fd8fbde9404b7973c8d21b
+https://github.com/spin311/epic-free-games-claim/tree/1dbaf48cf136dd618a2ed0f59b51bd4430ab6a8a
+
+Changes made on 12 December 2026 include a JavaScript adaptation of the
+TypeScript store integrations, including price checks, eligibility,
+ownership, store sessions, Epic promotions, Steam ratings, GOG giveaways,
+IndieGala rewards, Prime Gaming and code redemption. The scheduler,
+permissions, background tabs, history, interface, diagnostic reports,
+release checks and tests have been adapted or written for Fel Good.
+src/popup/messages.js includes adapted translations from public/_locales
+and new messages for this interface.
+
+Optional catalog sources are FreeSteamGames, LootScraper and GamerPower.
+Store names, logos and the catalog artwork displayed by the extension
+belong to their respective owners. No store sponsors this project.
+
+Complete source and build instructions
+https://github.com/MIMOMODE/Fel-Good
+node scripts/build.mjs

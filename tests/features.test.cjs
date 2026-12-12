@@ -1,0 +1,191 @@
+const script=require('./source.cjs');
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const {test}=require('node:test');
+const source=n=>script(n);
+function mock(initial={}){
+ const event=()=>({addListener(f){this.fire=f}});
+ function storage(values){
+  return {values,onChanged:event(),async get(keys){
+   if(!keys)return {...values};
+   if(typeof keys==='string')return {[keys]:values[keys]};
+   if(Array.isArray(keys))return Object.fromEntries(keys.map(k=>[k,values[k]]));
+   return {...keys,...values};
+  },async set(data){Object.assign(values,data)},async remove(keys){for(const k of [keys].flat())delete values[k]}};
+ }
+ const local=storage(initial),session=storage({}),clock=new Map();
+ const alarms={onAlarm:event(),get:async k=>clock.get(k),clear:async k=>clock.delete(k),
+  create:async(k,v)=>clock.set(k,{scheduledTime:v.when,...v})};
+ const runtime={onMessage:event(),getURL:x=>'chrome-extension://test/'+x,onStartup:event(),onInstalled:event()};
+ const ctx={chrome:{storage:{local,session},tabs:{},action:{setBadgeText(){}},permissions:{contains:async()=>true},alarms,runtime},
+  URL,URLSearchParams,Response,AbortSignal,AbortController,TextDecoder,console,setTimeout,clearTimeout,importScripts(){}};
+ vm.createContext(ctx);
+ for(const n of ['config','engine','stores','extras','discovery','silent','wheel','worker','messages'])vm.runInContext(source(n),ctx);
+ ctx.sleep=async()=>{};
+ return {ctx,db:local.values,secret:session.values,runtime,clock,alarms};
+}
+test('daily local time, missed alarm, startup-only, pause, manual and first listing',async()=>{
+ const hour=(new Date().getHours()+4)%24;
+ const {ctx,db,clock,runtime}=mock({enabled:['Steam'],hours:24,dailyHour:hour,checkOnStartup:false});
+ const plan=await ctx.schedule();
+ assert.equal(plan.overdue,false);
+ const next=clock.get('prise');
+ assert.equal(new Date(next.when).getHours(),hour);assert(next.when>Date.now());assert(!next.periodInMinutes);
+ db.intervalPlan.next=Date.now()-1;clock.clear();
+ assert((await ctx.schedule()).overdue);assert(!(await ctx.schedule()).overdue);
+ db.hours=0;assert((await ctx.schedule()).checkOnStartup);assert.equal(clock.size,0);
+ db.autoClaim=false;assert(!(await ctx.schedule()).active);
+ let runs=0;ctx.check=async()=>runs++;await ctx.automaticCheck();assert.equal(runs,0);
+ db.autoClaim=true;db.hours=6;
+ ctx.check=async(force,listOnly)=>{assert.equal(listOnly,true);runs++};
+ await runtime.onInstalled.fire({reason:'install'});
+ assert.equal(runs,1);assert(db.firstAt>Date.now()+29*60000);
+ await runtime.onStartup.fire();assert.equal(runs,1);
+ assert.equal(clock.get('premiereConnexion').when,db.firstAt);
+});
+test('upcoming is display-only, Epic sale pagination and platform dates',async()=>{
+ const {ctx:c,db}=mock({epicSalesOn:false,android:true});
+ const promo={startDate:'2090-01-01',endDate:'2091-01-01',discountSetting:{discountPercentage:0}};
+ const item={title:'Future',categories:[{path:'games'}],productSlug:'future',promotions:{upcomingPromotionalOffers:[{promotionalOffers:[promo]}]}};
+ const payload=(elements,total)=>({data:{Catalog:{searchStore:{elements,paging:{total}}}}});
+ const games=c.epicList(payload([item]));
+ assert.equal(games.length,1);assert(games[0].upcoming);
+ let claims=0;c.discover=async()=>games;c.claim=async()=>{claims++;return 'owned'};
+ await c.scan('Epic Games');assert.equal(claims,0);
+ assert(db['catalog:Epic Games'].rows[0].upcoming);
+ assert(!await c.eligible('Epic Games',{sale:true}));
+ const current={purchaseType:'Claim',purchaseStateEffectiveDate:'2020-01-01'},paid={purchaseType:'Purchase',purchaseStateEffectiveDate:'2090-01-01'};
+ const shelf={data:[{type:'freeGame',offers:[{content:{title:'Phone',mapping:{slug:'phone'},purchase:[paid,current]}}]}]};
+ const android=c.mobileGames(shelf,'android')[0];
+ assert.equal(android.end,Date.parse('2090-01-01'));assert(await c.eligible('Epic Games',android));
+ assert(!await c.eligible('Epic Games',{...android,mobile:'ios'}));
+ assert.equal(c.mobileGames(shelf,'ios',Date.parse('2092-01-01')).length,0);
+ assert.throws(()=>c.mobileGames({},'ios'));
+ const sale={...item,offerType:'BUNDLE',price:{totalPrice:{discountPrice:0,originalPrice:500},lineOffers:[{appliedRules:[{endDate:'2090-02-01'}]}]}};
+ const pages=[];
+ c.readSmall=async(url,opt)=>{
+  const {start}=JSON.parse(opt.body).variables;pages.push(start);
+  return payload([{...sale,productSlug:'pack-'+start}],2);
+ };
+ const sales=await c.epicSales();assert.deepEqual(pages,[0,1]);assert.match(sales[0].url,/\/bundle\/pack-0/);
+ assert(c.sameProduct(sales[0].url,sales[0].url));assert(!c.sameProduct(sales[0].url,sales[1].url));
+ assert(!c.sameProduct(sales[0].url,'https://example.org/bundle/pack-0'));
+});
+test('Steam gate chooses lifetime score, falls back to API, skips reviewless and preserves outage policy',async()=>{
+ const {ctx:c,db}=mock({steamMinimum:70});
+ const html='<div class="user_reviews_summary_row" data-tooltip-html="47%"><span class="subtitle all"></span></div>';
+ assert.equal(c.steamPageScore(html),47);
+ assert.equal(c.steamPageScore(html+'<div class="outlier_totals global"><span class="game_review_summary" data-tooltip-html="84% of 240"></span></div>'),84);
+ c.request=async()=>new Response('No scores');
+ c.readSmall=async()=>({success:1,query_summary:{total_positive:3,total_reviews:4}});
+ assert.equal(await c.steamScore('25'),75);
+ c.discover=async()=>[1,2,3,4].map(i=>({key:String(i),title:'Test '+i}));
+ const seen=[];
+ c.steamScore=async key=>{if(key==='4')throw Error('offline');return [null,69,70,null][Number(key)]};
+ c.claim=async(shop,g)=>{seen.push(g.key);return 'owned'};
+ await c.scan('Steam',[],true,true);assert.deepEqual(seen,[]);
+ await c.scan('Steam',[],true);assert.deepEqual(seen,['2','4']);
+ const saved=db['catalog:Steam'].rows;
+ assert(saved[0].filtered&&saved[2].filtered&&saved[1].owned);assert.equal(saved[3].score,'unavailable');
+});
+test('independent Prime routes, validation, Legacy submission and recovery',async()=>{
+ const {ctx:c,db,secret}=mock({enabled:['Prime Gaming'],primeTargets:['AmazonGames','Legacy']});
+ assert(await c.eligible('Prime Gaming',{kind:'internal'}));
+ assert(!await c.eligible('Prime Gaming',{kind:'Epic'}));assert(!await c.eligible('Prime Gaming',{kind:'GOG'}));
+ assert(await c.eligible('Prime Gaming',{kind:'Legacy'}));
+ db.primeTargets=[];assert(!await c.eligible('Prime Gaming',{kind:'internal'}));db.primeTargets=['Legacy'];
+ const key='ABCDE-11111-22222',url='https://promo.legacygames.com/example-luna/';
+ c.document={querySelectorAll:()=>[],body:{innerText:key+'Copy code'}};
+ assert.equal(c.primeCode('Legacy'),key);assert.equal(c.primeCode('Windows'),null);
+ c.document.body.innerText=key+'-33333-44444';assert.equal(c.primeCode('Legacy'),null);
+ assert.equal(c.legacyPage('https://promo.legacygames.com.evil.test/game/'),null);
+ let submitted=false;
+ const form={method:'post',action:url,checkValidity:()=>true,querySelector:()=>null,requestSubmit:()=>submitted=true};
+ const fields={};for(const id of ['coupon_code','email','email_validate','newsletter_sub'])fields[id]={form,value:'',checked:true,getClientRects:()=>[1]};
+ c.location=new URL(url);c.document.querySelector=s=>fields[s.split('"')[1]];
+ assert(c.fillLegacy(url,key,'test@example.org'));assert(submitted);assert(!fields.newsletter_sub.checked);
+ assert.equal(fields.email.value,fields.email_validate.value);
+ const id='attente:/claims/example-legacy/dp/1';
+ const entry={url:'https://luna.amazon.com/claims/example-legacy/dp/1/details',target:'Legacy',title:'Example',promo:url,attempted:0};
+ await c.keepPending(id,entry,key);
+ assert(!JSON.stringify(db).includes(key));assert.equal(secret['code:'+id],key);
+ c.submitLegacy=async()=>false;await c.retryCodes(id);assert(db[id]);
+ c.submitLegacy=async()=>true;await c.retryCodes(id);
+ assert(!db[id]);assert(!secret['code:'+id]);assert(db['jeu:Legacy Games:/claims/example-legacy/dp/1']);
+});
+test('wheel ignores old gifts, gated daily, Steam errors stay pending, success clears only its code',async()=>{
+ const {ctx:c,db,secret}=mock({enabled:['Steam','IndieGala'],wheel:true,steamKeys:true});
+ const base='https://www.indiegala.com/gift-bundle/';
+ assert(!c.validGift('https://fake.test/gift-bundle/x'));assert(c.validGift(base+'new'));
+ let reads=0,spins=0,ok=false;
+ c.background=async(url,task)=>task(async fn=>{
+  switch(fn.name){
+   case 'giftList':return (reads++?['old','new']:['old']).map(id=>({url:base+id,password:null}));
+   case 'wheelReady':return 'ready';
+   case 'spin':spins++;return {label:'Steam Key'};
+   case 'giftKeys':assert.equal(url,base+'new');return [{title:'Gift',code:'ABC12-34567-89ABC',steam:true}];
+   case 'readSteamLoginState':case 'registerPrize':return true;
+   case 'steamReceipt':return {outcome:ok?'activated':'Region'};
+   default:throw Error(fn.name);
+  }
+ });
+ await c.checkWheel();await c.checkWheel();
+ assert.equal(spins,1);assert.equal(reads,2);assert.equal(db.wheelPrize.label,'Steam Key');
+ const id=Object.keys(db).find(k=>k.startsWith('attente:'));
+ assert.equal(db[id].reason,'pendingReasonSteamRegion');assert(secret['code:'+id]);assert(!db.lastKey);
+ ok=true;await c.retryOne(id);
+ assert(!db[id]);assert(!secret['code:'+id]);assert.equal(db.lastKey.title,'Gift');
+ assert(Object.keys(db).some(k=>k.startsWith('jeu:Steam:wheel:')));
+});
+test('report preview is allow-listed and translations cover settings, pending states and filters',()=>{
+ const {ctx:c}=mock();
+ const js=source('options');
+ vm.runInContext(js.slice(js.indexOf('function diagnosticText'),js.indexOf('async function openReport')),c);
+ const report=c.diagnosticText({legacyEmail:'private',activity:[{started:1,states:[{shop:'Steam',result:'ok'},{shop:'Steam',result:'private'}]}],
+  'Epic Games':{issues:[{title:'private',code:'price'},{code:'private'}]},'attente:1':{title:'private'}},null,'5');
+ assert(!report.includes('private'));assert(report.includes('Steam ok'));assert(report.includes('price'));
+ const dictionaries=vm.runInContext('translations',c);assert.equal(Object.keys(dictionaries).length,10);
+ for(const messages of Object.values(dictionaries)){
+  for(const key of Object.keys(dictionaries.en))assert(messages[key],key);
+  for(const [,key] of fs.readFileSync('src/popup/panel.html','utf8').matchAll(/data-t="(\w+)"/g))assert(messages[key],key);
+ }
+});
+test('a new browser session can recover a pending Prime code without activating it',async()=>{
+ const {ctx:c,db,secret}=mock({enabled:['Prime Gaming']});
+ const url='https://luna.amazon.fr/claims/example-gog/dp/X/details',id='attente:example';
+ const entry={url,target:'GOG',title:'Example'};
+ let opened=0,activated=0;
+ c.background=async u=>{assert.equal(u,url);opened++;return {code:'ABC123ABC123ABC123'}};
+ c.activate=async()=>{activated++;return true};
+ db[id]=entry;
+ await c.recoverCode(id,{...entry,url:'https://example.org/claims/example-gog/dp/X/details'});
+ assert.equal(opened,0);
+ await c.retryOne(id,true);
+ assert.equal(activated,0);assert.equal(opened,1);
+ assert(secret['code:'+id]);assert(!JSON.stringify(db).includes('ABC123'));
+ await c.clearPending(id);assert(!db[id]);assert(!secret['code:'+id]);
+});
+test('only official cover hosts and only sanitized URLs are allowed',()=>{
+ const {ctx:c}=mock();
+ const clean='https://cdn1.epicgames.com/cover.jpg';
+ assert.equal(c.coverURL(clean+'?tracking=example#hash'),clean);
+ for(const url of ['https://test.invalid/','http://cdn1.epicgames.com/test','https://cdn1.epicgames.com.evil.invalid/img','javascript:alert()'])
+  assert.equal(c.coverURL(url),null);
+});
+test('no cross-page activation and no automated Legacy marketing or enrollment',()=>{
+ const {ctx:c}=mock();
+ c.location=new URL('https://example.org/');
+ assert.equal(c.fillLegacy('https://promo.legacygames.com/title-luna/','ABCDE-11111-22222','test@example.org'),false);
+ assert.equal(c.registerPrize('00000-00000-00000'),false);
+ assert.equal(c.legacySuccess('example'),false);
+ assert.equal(c.identifyForm('Windows'),false);
+ assert.equal(c.identifyForm('GOG'),false);
+ assert(!c.sameProduct('https://store.epicgames.com/en-US/p/test','https://store.epicgames.com/en-US/bundle/test'));
+});
+test('permission refusal suppresses mobile, wheel and Legacy actions',async()=>{
+ const {ctx:c}=mock({enabled:['Prime Gaming','IndieGala','Epic Games'],primeTargets:['Legacy'],android:true,wheel:true,epicSalesOn:false});
+ c.chrome.permissions.contains=async()=>false;
+ assert.equal(await c.eligible('Prime Gaming',{kind:'Legacy'}),false);
+ await assert.rejects(c.checkWheel(),/Permission/);
+ c.request=async()=>new Response(JSON.stringify({data:{Catalog:{searchStore:{elements:[]}}}}));
+ const games=await c.epicDiscover();assert.equal(games.length,0);assert.equal(games.failures[0],'android');
+});
