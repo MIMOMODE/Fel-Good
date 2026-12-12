@@ -1,22 +1,16 @@
-## Steam DLC and fewer tabs
+## Local Epic Games offers
 
-To include free DLC, turn on **Settings → Steam → Claim free DLC**. The switch is off by default. Fel Good checks for the base game first. If both are free to keep, it can claim the game and then the DLC in the same run. The minimum rating applies only to games.
+Fel Good 1.2.1 uses the same country for Epic’s weekly giveaways, limited-time sales and mobile offers. Earlier versions always searched US sales and could open US listings from an external feed.
 
-- Steam checks your library before looking up ratings or opening product tabs. If Steam can’t confirm ownership, Fel Good waits for the next check.
-- Radar marks owned titles and shows when a DLC needs a base game. History records a new DLC only after Steam confirms the license.
-- Epic Games and IndieGala skip claims already confirmed in this browser profile. If you switch accounts without signing out, turn the store off and back on in Collect to check again.
+**Automatic** is on by default. Fel Good checks an open, signed-in Epic store tab for a country code, then falls back to the device time zone and browser region. If the detected country is wrong, select your store country in **Settings → Epic Games** and refresh Radar. This setting stays in your browser. It never changes your Epic account or bypasses store restrictions.
 
-## Daily wheels
+- When Epic’s sale search is unavailable, external offers without a matching country are skipped.
+- Radar reports explicit country restrictions shown on Epic’s product and checkout pages.
+- No additional browser permissions are required.
 
-Games and wheels now have separate sections in Collect and History. IndieGala can verify a pending result on a later visit, even if the animation stalled.
+## Updating from 1.2
 
-Allkeyshop has an optional daily spin. It asks for access to `www.allkeyshop.com` when enabled. If you used the 1.1 reminder, you’ll still need to enable automatic spins separately. Fel Good makes at most one attempt per local day. A button without a listed price could still spend points.
-
-**Account risk.** [Allkeyshop’s terms](https://www.allkeyshop.com/blog/terms-of-service/) prohibit automated reward collection. You could lose points, prizes or access to your account.
-
-## Updating from 1.1
-
-Extract the ZIP for your browser into your existing extension folder and reload Fel Good. Keep the same folder and browser profile to retain your settings and history.
+Use **Update** in Fel Good to download the ZIP for your browser. Extract it into the same folder and reload the extension to keep your settings and history.
 
 ## Installation
 

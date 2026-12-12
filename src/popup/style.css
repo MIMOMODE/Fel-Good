@@ -148,6 +148,8 @@ nav [aria-pressed=true],#settings[aria-pressed=true]{background:var(--soft);colo
 #update:hover,#report:hover,#options-done:hover,#catalog-refresh:hover,#got-it:hover{text-decoration:underline}
 #last{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #options .view-title,.catalog-tools,.preferences label,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#options label.epic-country{align-items:stretch;flex-direction:column;gap:7px}
+#options #epicCountry{max-width:100%;width:100%}
 .preferences small:empty{display:none}
 .preferences input:disabled{opacity:.45;cursor:default}
 .preferences label:has(input:disabled){color:var(--muted)}

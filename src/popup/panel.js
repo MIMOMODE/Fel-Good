@@ -259,18 +259,20 @@ local.onChanged.addListener(changes=>{
   const added=(newValue??defaults.enabled).filter(shop=>!(oldValue??defaults.enabled).includes(shop));
   if(added.length)void refreshSessions(added);
  }
- if((changes.enabled||changes.loot||changes.extraFeeds||changes.discovery||changes.language||changes['Epic Games'])&&!$('#radar').hidden)showSources();
+ if((changes.enabled||changes.loot||changes.extraFeeds||changes.discovery||changes.language||changes.epicCountry||changes['catalog:Epic Games']||changes['Epic Games'])&&!$('#radar').hidden)showSources();
 });
 tab(false);refreshSessions();
 $('#more').onclick=()=>{tab(false,true);showSources();render()};
 async function showSources(){
- const {extraFeeds,loot,discovery,enabled,'Epic Games':epic}=await local.get({'Epic Games':null,extraFeeds:true,loot:false,discovery:null,enabled:defaults.enabled});
+ const {extraFeeds,loot,discovery,enabled,epicCountry,'catalog:Epic Games':catalog,'Epic Games':epic}=await local.get({epicCountry:null,'catalog:Epic Games':null,'Epic Games':null,extraFeeds:true,loot:false,discovery:null,enabled:defaults.enabled});
  $('#extended').checked=extraFeeds;
  $('#loot').checked=extraFeeds&&loot;
  $('#loot').disabled=!extraFeeds||pendingInputs.has($('#loot'));
  $('#refresh-feeds').disabled=!extraFeeds;
  const list=$('#leads');list.replaceChildren();
- const games=extraFeeds&&discovery?discovery.games.filter(g=>enabled.includes(g.shop)&&g.end>Date.now()):[];
+ const country=epicCountryCode(epicCountry)||(catalog&&Date.now()-catalog.time<3600000&&epicCountryCode(catalog.country))||deviceCountry();
+ const games=extraFeeds&&discovery?discovery.games.filter(g=>enabled.includes(g.shop)&&g.end>Date.now()&&
+  (g.shop!=='Epic Games'||country&&g.region===country)):[];
  $('#source-state').textContent=!extraFeeds?t('off'):!discovery?t('waiting'):games.length+' · '+time(discovery.time)+(discovery.failed.length?' · '+t('unavailable')+' '+discovery.failed.join(', '):'');
  const issues=enabled.includes('Epic Games')?epic?.issues||[]:[];
  for(const g of issues){

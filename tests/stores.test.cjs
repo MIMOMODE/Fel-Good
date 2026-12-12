@@ -5,7 +5,7 @@ const source=n=>script(n);
 const epic={title:'Exemple',categories:[{path:'games'}],productSlug:'example/home',price:{totalPrice:{discountPrice:0}},promotions:{promotionalOffers:[{promotionalOffers:[{startDate:'2020-01-01',endDate:'2099-01-01',discountSetting:{discountPercentage:0}}]}]}};
 const catalog=(...elements)=>({data:{Catalog:{searchStore:{elements}}}});
 const gog='<script id="gogcom-store-state" type="application/json">'+JSON.stringify({'/v1/pages/home':{body:{sections:[{sectionType:'GIVEAWAY_SECTION',sectionId:'a'}]}},'/sections/a':{body:{properties:{product:{title:'Exemple',id:3}}}}})+'</script>';
-const data={},event={addListener(){}};
+const data={epicCountry:'FR'},event={addListener(){}};
 let url,opened=0,closed=0,steam=false,order=false,got=false,gogOwned=false,total='Total\n$0.00',discount='-100%',final='$0.00';
 const answer=body=>({ok:true,json:async()=>body,text:async()=>typeof body==='string'?body:JSON.stringify(body)});
 const env={MouseEvent:class{constructor(type){this.type=type}},URL,console,AbortController,AbortSignal,setTimeout:f=>f(),importScripts(){},window:{},location:{},fetch:async(u)=>{
@@ -31,7 +31,7 @@ env.chrome={storage:{local:{get:async d=>({...d,...data}),set:async d=>Object.as
  action:{setBadgeText(){}},runtime:{onMessage:event,onStartup:event,onInstalled:event},alarms:{onAlarm:event},
  tabs:{create:o=>{url=o.url;env.location=new URL(url);opened++;return {id:1}},get:()=>({url,status:'complete'}),remove:()=>closed++},
  scripting:{executeScript:async o=>[{result:o.func?await o.func(...o.args):true}]}};
-vm.createContext(env);vm.runInContext(source('config')+'\n'+source('extras')+'\n'+source('radar')+'\n'+source('silent')+'\n'+source('discovery')+'\n'+source('engine')+'\n'+source('stores')+'\n'+source('worker'),env);
+vm.createContext(env);vm.runInContext(source('config')+'\n'+source('epic-region')+'\n'+source('extras')+'\n'+source('radar')+'\n'+source('silent')+'\n'+source('discovery')+'\n'+source('engine')+'\n'+source('stores')+'\n'+source('worker'),env);
 (async()=>{
  for(const t of ['Total\n$0.00','Total: 0,00 €','Order total\nFree'])assert(env.zeroTotal(t));
  for(const t of ['Total $1.00','Total\n$0.01','0','Subtotal $0.00','Total $0\nTotal $9'])assert(!env.zeroTotal(t));

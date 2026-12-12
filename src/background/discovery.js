@@ -12,22 +12,22 @@ function offerLink(store,link){
   }
   if(store==='Epic Games'&&u.origin==='https://store.epicgames.com'){
    const slug=u.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?p\/([a-z0-9_-]{1,160})\/?$/i)?.[1];
-   if(slug)return {key:slug,url:'https://store.epicgames.com/en-US/p/'+slug+'?lang=en-US'};
+   if(slug)return {key:slug,url:'https://store.epicgames.com/p/'+slug+'?lang=en-US'};
   }
   if(store==='GOG'&&u.origin==='https://www.gog.com'&&/^\/(?:en\/)?(?:game\/[\w-]+)?$/.test(u.pathname))
    return {key:u.pathname,url:u.origin+u.pathname};
  }catch{}
 }
-function hint(shop,title,link,end,source){
+function hint(shop,title,link,end,source,region){
  const route=offerLink(shop,link);
  if(!route||typeof title!=='string'||title.length>180||!isFullGame(title)||!Number.isFinite(end)||end<=Date.now())return;
- return {...route,shop,title,end,source};
+ return {...route,shop,title,end,source,...(shop==='Epic Games'?{region:epicCountryCode(region)}:{})};
 }
 function parseLive(feed){
  if(!Array.isArray(feed?.offers))throw Error('Format');
  const shops={steam:'Steam',epic:'Epic Games',gog:'GOG'};
  return feed.offers.filter(x=>x?.category==='keep'&&x.offerType==='free-to-keep'&&Date.parse(x.start)<=Date.now())
-  .map(x=>hint(shops[x.store],x.title,x.claimUrl,Date.parse(x.end),'FreeSteamGames')).filter(Boolean);
+  .map(x=>hint(shops[x.store],x.title,x.claimUrl,Date.parse(x.end),'FreeSteamGames',x.region)).filter(Boolean);
 }
 function parseLoot(xml,shop){
  if(!xml.includes('<feed '))throw Error('Format');
@@ -46,7 +46,7 @@ function parseLoot(xml,shop){
 function combine(games){
  const seen=new Map();
  for(const game of games){
-  const id=game.shop+'|'+game.key;
+  const id=game.shop+'|'+game.key+(game.shop==='Epic Games'?'|'+(game.region||''):'');
   if(!seen.has(id))seen.set(id,{...game});
   else{
    const old=seen.get(id);
@@ -57,7 +57,9 @@ function combine(games){
  return [...seen.values()];
 }
 async function readSmall(url,init={},xml=false){
- const r=await fetch(url,{...init,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:scanTimeout(6500)});
+ // Epic's own catalog can use its store session. Third-party feeds stay anonymous.
+ const credentials=url==='https://store.epicgames.com/graphql'?'include':'omit';
+ const r=await fetch(url,{...init,credentials,redirect:'error',referrerPolicy:'no-referrer',signal:scanTimeout(6500)});
  if(!r.ok||Number(r.headers?.get('content-length'))>524288)throw Error('Feed unavailable');
  if(!r.body?.getReader)return xml?r.text():r.json();
  const reader=r.body.getReader(),decoder=new TextDecoder();
@@ -74,7 +76,7 @@ async function readSmall(url,init={},xml=false){
 async function sources(enabled,force=false){
  const {discovery,extraFeeds=true,loot=false}=await local.get({discovery:null,extraFeeds:true,loot:false});
  if(!extraFeeds||!enabled.some(s=>['Steam','Epic Games','GOG'].includes(s)))return [];
- const key=enabled.join('|')+loot;
+ const key='regions-v1|'+enabled.join('|')+loot;
  if(discovery?.key===key&&Date.now()-discovery.time<(force?60000:hour))
   return discovery.games.filter(g=>g.end>Date.now());
  const jobs=[['FreeSteamGames',readSmall(liveFeed).then(parseLive)]];
@@ -124,6 +126,54 @@ async function steamHints(games,hints){
  }
  return [...unique.values()];
 }
+// Runs only in an already open Epic storefront tab. Only a country code leaves the page.
+function readEpicStoreCountry(){
+ if(location.origin!=='https://store.epicgames.com')return null;
+ const header=document.querySelector('egs-navigation');
+ if(header?.getAttribute('isloggedin')!=='true')return null;
+ const valid=value=>typeof value==='string'&&/^[a-z]{2}$/i.test(value);
+ for(const key of ['country-code','country','data-country-code']){
+  const value=header.getAttribute(key);
+  if(valid(value))return value.toUpperCase();
+ }
+ // Browser performance entries can include the storefront's public catalog requests.
+ // Ignore unrelated requests and ambiguous results.
+ const countries=new Set();
+ for(const entry of performance.getEntriesByType('resource')){
+  if(!['fetch','xmlhttprequest'].includes(entry.initiatorType))continue;
+  try{
+   const url=new URL(entry.name);
+   let code;
+   if(url.origin==='https://store-site-backend-static-ipv4.ak.epicgames.com'&&url.pathname==='/freeGamesPromotions'){
+    code=url.searchParams.get('country');
+   }else if(url.origin===location.origin&&url.pathname==='/graphql'){
+    code=JSON.parse(url.searchParams.get('variables'))?.country;
+   }
+   if(valid(code))countries.add(code.toUpperCase());
+  }catch{}
+ }
+ return countries.size===1?[...countries][0]:null;
+}
+async function resolveEpicCountry(prefs){
+ const selected=epicCountryCode(prefs.epicCountry);
+ if(selected)return selected;
+ try{
+  const tabs=await chrome.tabs.query({url:'https://store.epicgames.com/*',discarded:false,status:'complete'});
+  const tab=tabs.filter(t=>t.id&&storeOf(t.url)==='Epic Games')
+   .sort((a,b)=>Number(!!b.active)-Number(!!a.active)||(b.lastAccessed||0)-(a.lastAccessed||0))[0];
+  if(tab){
+   const [answer]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:readEpicStoreCountry});
+   const country=epicCountryCode(answer?.result);
+   if(country)return country;
+  }
+ }catch{/* The tab may have closed or navigated. */}
+ return deviceCountry();
+}
+function epicMarketAllowed(offer,country){
+ const allow=offer?.countriesWhitelist,deny=offer?.countriesBlacklist;
+ if(deny!=null&&(!Array.isArray(deny)||deny.some(code=>epicCountryCode(code)===country)))return false;
+ return allow==null||Array.isArray(allow)&&(!allow.length||allow.some(code=>epicCountryCode(code)===country));
+}
 // Adapted from spin311 epicStoreSearch.ts. Only the store may supply the effective price.
 const saleQuery=`query searchStoreQuery($count: Int, $start: Int, $country: String!) {
   Catalog {
@@ -141,14 +191,16 @@ const saleQuery=`query searchStoreQuery($count: Int, $start: Int, $country: Stri
     }
   }
 }`;
-async function epicSales(){
+async function epicSales(country){
+ if(!epicCountryCode(country))throw Error('Epic country');
  const games=[];
  let start=0;
  for(let page=0;page<5&&!interrupted();page++){
-  const data=await readSmall('https://store.epicgames.com/graphql',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:saleQuery,variables:{country:'US',count:40,start}})});
+  const data=await readSmall('https://store.epicgames.com/graphql',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:saleQuery,variables:{country,count:40,start}})});
   const result=data?.data?.Catalog?.searchStore;
   if(!Array.isArray(result?.elements))throw new StoreChangedError('Epic search');
   for(const g of result.elements){
+   if(!epicMarketAllowed(g,country))continue;
    const p=g.price?.totalPrice;
    if(!['BASE_GAME','BUNDLE'].includes(g.offerType)||!isFullGame(g.title)||p?.discountPrice!==0||!(p.originalPrice>0))continue;
    if(g.categories?.some(c=>/addons|dlc|mobile|demo|consumable/i.test(c.path)))continue;
@@ -164,13 +216,14 @@ async function epicSales(){
  }
  return games;
 }
-function mobileGames(data,platform,now=Date.now()){
+function mobileGames(data,platform,now=Date.now(),country=null){
  if(!Array.isArray(data?.data))throw new StoreChangedError('Epic mobile');
  const shelf=data.data.find(s=>s?.type==='freeGame');
  if(!shelf)return [];
  if(!Array.isArray(shelf.offers))throw new StoreChangedError('Epic mobile');
  const games=[];
  for(const {content:c} of shelf.offers){
+  if(country&&!epicMarketAllowed(c,country))continue;
   const key=c?.mapping?.slug?.trim(),title=c?.title?.trim();
   if(!isFullGame(title)||!/^[\w-]+$/.test(key||'')||!Array.isArray(c.purchase))continue;
   const at=x=>x.purchaseStateEffectiveDate?Date.parse(x.purchaseStateEffectiveDate):0;
@@ -186,14 +239,20 @@ function mobileGames(data,platform,now=Date.now()){
 }
 async function epicDiscover(hints=[]){
  const prefs=await setting();
- const jobs=[['Epic',request(EPIC_API_URL).then(r=>r.json()).then(payload=>epicList(payload))]];
- if(prefs.epicSalesOn)jobs.push(['Epic −100%',epicSales()]);
+ const country=await resolveEpicCountry(prefs);
+ if(!country)return Object.assign([],{countryMissing:true});
+ const weekly=new URL(EPIC_API_URL);
+ weekly.searchParams.set('country',country);
+ weekly.searchParams.set('allowCountries',country);
+ const excluded=new Set();
+ const jobs=[['Epic',request(weekly.href).then(r=>r.json()).then(payload=>epicList(payload,Date.now(),country,excluded))]];
+ if(prefs.epicSalesOn)jobs.push(['Epic −100%',epicSales(country)]);
  for(const platform of ['android','ios']){
   if(!prefs[platform])continue;
-  const url='https://egs-platform-service.store.epicgames.com/api/v2/public/discover/home?count=10&country=US&locale=en&platform='+platform+'&start=0&store=EGS';
+  const url='https://egs-platform-service.store.epicgames.com/api/v2/public/discover/home?count=10&country='+country+'&locale=en&platform='+platform+'&start=0&store=EGS';
   jobs.push([platform,chrome.permissions.contains(accessFor('Mobile')).then(ok=>{
    if(!ok)throw Error('Permission');
-   return readSmall(url).then(data=>mobileGames(data,platform));
+   return readSmall(url).then(data=>mobileGames(data,platform,Date.now(),country));
   })]);
  }
  const results=await Promise.allSettled(jobs.map(j=>j[1]));
@@ -202,15 +261,17 @@ async function epicDiscover(hints=[]){
  if(prefs.epicSalesOn&&results[1]?.status==='rejected'){
   let budget=4;
   for(const h of hints){
-   if(h.shop!=='Epic Games'||seen.has(h.key)||h.end<=Date.now())continue;
+   if(h.shop!=='Epic Games'||h.region!==country||excluded.has(h.key)||seen.has(h.key)||h.end<=Date.now())continue;
    const route=offerLink('Epic Games',h.url);
    if(!route||route.key!==h.key||--budget<0)continue;
    seen.set(h.key,{...route,title:h.title,end:h.end,fromFeed:true,sale:true});
   }
  }
  if(results.every(r=>r.status==='rejected')&&!seen.size)throw results[0].reason;
- const leads=new Set(hints.filter(g=>g.shop==='Epic Games').map(g=>g.key));
+ const leads=new Set(hints.filter(g=>g.shop==='Epic Games'&&g.region===country).map(g=>g.key));
  const games=[...seen.values()].sort((a,b)=>Number(leads.has(b.key))-Number(leads.has(a.key)));
+ games.country=country;
+ for(const game of games)game.country=country;
  games.failures=jobs.filter((_,i)=>results[i].status==='rejected').map(j=>j[0]);
  return games;
 }

@@ -19,7 +19,7 @@ function mock(initial={}){
  const ctx={chrome:{storage:{local,session},tabs:{},action:{setBadgeText(){}},permissions:{contains:async()=>true},alarms,runtime},
   URL,URLSearchParams,Response,AbortSignal,AbortController,TextDecoder,console,setTimeout,clearTimeout,importScripts(){}};
  vm.createContext(ctx);
- for(const n of ['config','engine','stores','extras','discovery','silent','wheel','worker','messages'])vm.runInContext(source(n),ctx);
+ for(const n of ['config','epic-region','engine','stores','extras','discovery','silent','wheel','worker','messages'])vm.runInContext(source(n),ctx);
  ctx.sleep=async()=>{};
  return {ctx,db:local.values,secret:session.values,runtime,clock,alarms};
 }
@@ -66,7 +66,7 @@ test('upcoming is display-only, Epic sale pagination and platform dates',async()
   const {start}=JSON.parse(opt.body).variables;pages.push(start);
   return payload([{...sale,productSlug:'pack-'+start}],2);
  };
- const sales=await c.epicSales();assert.deepEqual(pages,[0,1]);assert.match(sales[0].url,/\/bundle\/pack-0/);
+ const sales=await c.epicSales('DZ');assert.deepEqual(pages,[0,1]);assert.match(sales[0].url,/\/bundle\/pack-0/);
  assert(c.sameProduct(sales[0].url,sales[0].url));assert(!c.sameProduct(sales[0].url,sales[1].url));
  assert(!c.sameProduct(sales[0].url,'https://example.org/bundle/pack-0'));
 });
@@ -188,7 +188,7 @@ test('no cross-page activation and no automated Legacy marketing or enrollment',
  assert(!c.sameProduct('https://store.epicgames.com/en-US/p/test','https://store.epicgames.com/en-US/bundle/test'));
 });
 test('permission refusal suppresses mobile, wheel and Legacy actions',async()=>{
- const {ctx:c}=mock({enabled:['Prime Gaming','IndieGala','Epic Games'],primeTargets:['Legacy'],android:true,wheel:true,epicSalesOn:false});
+ const {ctx:c}=mock({enabled:['Prime Gaming','IndieGala','Epic Games'],primeTargets:['Legacy'],android:true,wheel:true,epicSalesOn:false,epicCountry:'FR'});
  c.chrome.permissions.contains=async()=>false;
  assert.equal(await c.eligible('Prime Gaming',{kind:'Legacy'}),false);
  await c.checkWheel();assert.equal((await c.chrome.storage.local.get('wheelCheck')).wheelCheck.status,'permission');

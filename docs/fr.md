@@ -39,6 +39,14 @@ Fel Good compare les identifiants des offres à votre bibliothèque Steam avant 
 
 Pour Epic Games et IndieGala, Fel Good utilise les ajouts confirmés dans ce profil. Si vous changez de compte sans vous déconnecter, désactivez puis réactivez la boutique dans **Collecte** pour vérifier à nouveau ses offres. Votre historique reste intact.
 
+## Pays de la boutique Epic Games
+
+Dans **Paramètres → Epic Games → Pays de la boutique**, laissez **Automatique**. Fel Good cherche le pays indiqué dans un onglet Epic déjà ouvert et connecté. À défaut, il utilise le fuseau horaire de l’appareil, puis la région explicitement indiquée dans les langues du navigateur. Une interface en français peut ainsi consulter le catalogue algérien à Alger et le catalogue français à Paris.
+
+Si le pays est incorrect, choisissez celui de votre boutique et actualisez Radar. Seules les recherches de ce profil changent. Votre compte Epic reste intact. Epic décide si l’offre est accessible.
+
+Les cadeaux hebdomadaires, les promotions et les offres mobiles utilisent tous le même pays. Si la recherche des promotions échoue, Fel Good vérifie uniquement les offres complémentaires qui indiquent ce pays. Radar signale les sources indisponibles.
+
 ## Suivre les offres
 
 **Radar** affiche les offres actuelles et à venir. Actualiser le catalogue ne déclenche aucune récupération. **Historique** contient les ajouts confirmés par Fel Good. Un jeu déjà présent dans votre bibliothèque ne crée pas une nouvelle entrée.

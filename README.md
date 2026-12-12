@@ -69,6 +69,14 @@ When Steam returns offers, Fel Good checks their app IDs against your current li
 
 Epic Games and IndieGala use confirmed claims saved in this browser profile. If you switch accounts without signing out, turn the store off and back on in **Collect** to recheck its offers. This keeps your history.
 
+## Epic Games store country
+
+Leave **Settings → Epic Games → Store country** on **Automatic**. Fel Good checks for a country code in an open, signed-in Epic store tab. If none is available, it uses your device’s time zone, then an explicit region in your browser language settings. For example, a French-language browser in Algiers can search the Algerian catalog.
+
+If the detected country is wrong, select the country of your Epic store. The choice stays in this browser profile. It changes which offers Fel Good searches for and leaves your Epic account untouched. Refresh Radar after changing it. Epic still decides whether you can claim an offer.
+
+The same country applies to weekly giveaways, limited-time discounts and mobile offers. If Epic’s sale search fails, Fel Good only checks extra listings tagged for the selected country. Offers can be missing during a store outage. Radar flags the unavailable source.
+
 ## Daily wheels
 
 **Collect** lists games first, then **Wheels**. **Claim now** and scheduled collections check both sections. **History** keeps the wheel log separate from the game count. An “IndieGala ok” entry in the game diagnostics describes the store check only.

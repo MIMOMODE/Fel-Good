@@ -1,4 +1,4 @@
-Fel Good 1.2 — 12 décembre 2026
+Fel Good 1.2.1 — 12 décembre 2026
 
 Installation et mise à jour
 
@@ -54,6 +54,14 @@ Fel Good compare les identifiants des offres à votre bibliothèque Steam avant 
 Pour Epic Games et IndieGala, Fel Good utilise les ajouts confirmés dans ce profil. Si vous changez de compte sans vous déconnecter, désactivez puis réactivez la boutique dans Collecte pour vérifier à nouveau ses offres. Votre historique reste intact.
 
 Une activation incomplète laisse une ligne sous les boutiques. Vous pouvez copier le code, ouvrir la boutique, réessayer ou retirer le rappel. Les codes restent dans le stockage de session du navigateur. Après redémarrage, utilisez Actualiser pour tenter de relire le code à sa source. Le lien d’origine reste disponible. L’accès au même compte est nécessaire. Les codes Prime sont réessayés aux passages suivants si la destination reste active. Retirer le rappel supprime le code de session et arrête ses tentatives.
+
+Pays de la boutique Epic Games
+
+Dans Paramètres → Epic Games → Pays de la boutique, laissez Automatique. Fel Good cherche le pays indiqué dans un onglet Epic déjà ouvert et connecté. À défaut, il utilise le fuseau horaire de l’appareil, puis la région explicitement indiquée dans les langues du navigateur. Une interface en français peut ainsi consulter le catalogue algérien à Alger et le catalogue français à Paris.
+
+Si le pays est incorrect, choisissez celui de votre boutique et actualisez Radar. Seules les recherches de ce profil changent. Votre compte Epic reste intact. Epic décide si l’offre est accessible.
+
+Les cadeaux hebdomadaires, les promotions et les offres mobiles utilisent tous le même pays. Si la recherche des promotions échoue, Fel Good vérifie uniquement les offres complémentaires qui indiquent ce pays. Radar signale les sources indisponibles.
 
 Radar, historique et diagnostic
 

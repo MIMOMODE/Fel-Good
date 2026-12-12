@@ -1,6 +1,11 @@
 // Fel Good • GPL-3.0. Adapted from spin311 and contributors, see NOTICE.txt.
 const translations={
  "fr": {
+  "epicRegionNotice": "Epic indique que cette offre est indisponible dans votre pays.",
+  "epicMarket": "Pays de la boutique",
+  "epicMarketAuto": "Automatique",
+  "epicMarketHint": "Corrigez le pays si nécessaire. Ce réglage ne modifie pas votre compte Epic.",
+  "epicMarketUnknown": "Pays de la boutique à vérifier",
   "steamDlcLabel": "Récupérer aussi les DLC",
   "steamDlcHint": "Uniquement les DLC offerts à conserver si vous possédez le jeu de base. La note minimale concerne les jeux.",
   "steamBaseMissing": "Jeu de base manquant",
@@ -199,6 +204,11 @@ const translations={
   "stale": "Actualisez pour voir les offres."
  },
  "en": {
+  "epicRegionNotice": "Epic says this offer is unavailable in your country.",
+  "epicMarket": "Store country",
+  "epicMarketAuto": "Automatic",
+  "epicMarketHint": "If detection is wrong, select your store country. This only changes the search in Fel Good.",
+  "epicMarketUnknown": "Check your store country in Settings",
   "steamDlcLabel": "Claim free DLC",
   "steamDlcHint": "Only for games in your library, and only when the DLC is free to keep. The rating filter applies to games.",
   "steamBaseMissing": "Base game missing",
@@ -397,6 +407,11 @@ const translations={
   "stale": "Refresh to see offers."
  },
  "es": {
+  "epicRegionNotice": "Epic indica que esta oferta no está disponible en tu país.",
+  "epicMarket": "País de la tienda",
+  "epicMarketAuto": "Automático",
+  "epicMarketHint": "Si el país es incorrecto, cámbialo aquí. Tu cuenta de Epic no se modificará.",
+  "epicMarketUnknown": "Revisa el país de la tienda en Ajustes",
   "steamDlcLabel": "Reclamar DLC gratis",
   "steamDlcHint": "Solo DLC gratuitos para siempre de juegos que ya tienes. La valoración mínima se aplica a los juegos.",
   "steamBaseMissing": "Falta el juego base",
@@ -595,6 +610,11 @@ const translations={
   "stale": "Actualiza para ver ofertas."
  },
  "it": {
+  "epicRegionNotice": "Epic indica che questa offerta non è disponibile nel tuo paese.",
+  "epicMarket": "Paese del negozio",
+  "epicMarketAuto": "Automatico",
+  "epicMarketHint": "Se il paese non è corretto, selezionalo qui. Questa scelta non modifica il tuo account Epic.",
+  "epicMarketUnknown": "Verifica il paese del negozio nelle impostazioni",
   "steamDlcLabel": "Riscatta i DLC gratuiti",
   "steamDlcHint": "Solo DLC gratuiti da tenere per i giochi che possiedi. Il voto minimo si applica ai giochi.",
   "steamBaseMissing": "Gioco base mancante",
@@ -793,6 +813,11 @@ const translations={
   "stale": "Aggiorna per vedere le offerte."
  },
  "pl": {
+  "epicRegionNotice": "Według Epic ta oferta jest niedostępna w Twoim kraju.",
+  "epicMarket": "Kraj sklepu",
+  "epicMarketAuto": "Automatycznie",
+  "epicMarketHint": "W razie potrzeby popraw kraj. Ustawienie nie zmienia danych konta Epic.",
+  "epicMarketUnknown": "Sprawdź kraj sklepu w ustawieniach",
   "steamDlcLabel": "Odbieraj darmowe DLC",
   "steamDlcHint": "Tylko DLC dostępne za darmo na stałe do gier z Twojej biblioteki. Minimalna ocena dotyczy gier.",
   "steamBaseMissing": "Brak gry podstawowej",
@@ -993,6 +1018,11 @@ const translations={
   "stale": "Odśwież, aby zobaczyć oferty."
  },
  "pt_BR": {
+  "epicRegionNotice": "A Epic informa que esta oferta não está disponível no seu país.",
+  "epicMarket": "País da loja",
+  "epicMarketAuto": "Automático",
+  "epicMarketHint": "Se o país estiver errado, corrija aqui. Isso não altera sua conta Epic.",
+  "epicMarketUnknown": "Confira o país da loja nas configurações",
   "steamDlcLabel": "Resgatar DLCs grátis",
   "steamDlcHint": "Apenas DLCs grátis para sempre de jogos da sua biblioteca. A nota mínima se aplica aos jogos.",
   "steamBaseMissing": "Falta o jogo base",
@@ -1191,6 +1221,11 @@ const translations={
   "stale": "Atualize para ver as ofertas."
  },
  "vi": {
+  "epicRegionNotice": "Epic cho biết ưu đãi này không có tại quốc gia của bạn.",
+  "epicMarket": "Quốc gia của cửa hàng",
+  "epicMarketAuto": "Tự động",
+  "epicMarketHint": "Chọn lại quốc gia nếu cần. Tài khoản Epic của bạn sẽ không thay đổi.",
+  "epicMarketUnknown": "Kiểm tra quốc gia của cửa hàng trong phần cài đặt",
   "steamDlcLabel": "Nhận thêm DLC miễn phí",
   "steamDlcHint": "Chỉ nhận DLC miễn phí vĩnh viễn nếu bạn đã có trò chơi gốc. Điểm tối thiểu chỉ áp dụng cho trò chơi.",
   "steamBaseMissing": "Thiếu trò chơi gốc",
@@ -1389,6 +1424,11 @@ const translations={
   "stale": "Làm mới để xem ưu đãi."
  },
  "zh_CN": {
+  "epicRegionNotice": "Epic 提示此优惠在你所在的国家或地区不可用。",
+  "epicMarket": "商店国家或地区",
+  "epicMarketAuto": "自动",
+  "epicMarketHint": "如有误，请选择商店所在的国家或地区。这不会更改你的 Epic 账户。",
+  "epicMarketUnknown": "请在设置中检查商店国家或地区",
   "steamDlcLabel": "同时领取免费 DLC",
   "steamDlcHint": "仅领取库中已有游戏的限时免费、永久保留的 DLC。最低好评率只适用于游戏。",
   "steamBaseMissing": "缺少游戏本体",
@@ -1587,6 +1627,11 @@ const translations={
   "stale": "刷新以查看优惠。"
  },
  "zh_TW": {
+  "epicRegionNotice": "Epic 提示此優惠在你所在的國家或地區無法使用。",
+  "epicMarket": "商店國家或地區",
+  "epicMarketAuto": "自動",
+  "epicMarketHint": "若偵測有誤，請選擇商店所在的國家或地區。此設定不會變更你的 Epic 帳戶。",
+  "epicMarketUnknown": "請在設定中檢查商店國家或地區",
   "steamDlcLabel": "同時領取免費 DLC",
   "steamDlcHint": "僅領取收藏庫中已有遊戲的限時免費、永久保留的 DLC。最低好評率只適用於遊戲。",
   "steamBaseMissing": "缺少遊戲本體",
@@ -1785,6 +1830,11 @@ const translations={
   "stale": "重新整理以查看優惠。"
  },
  "es_419": {
+  "epicRegionNotice": "Epic indica que esta oferta no está disponible en tu país.",
+  "epicMarket": "País de la tienda",
+  "epicMarketAuto": "Automático",
+  "epicMarketHint": "Si el país es incorrecto, cámbialo aquí. Tu cuenta de Epic no se modificará.",
+  "epicMarketUnknown": "Revisa el país de la tienda en Ajustes",
   "steamDlcLabel": "Reclamar DLC gratis",
   "steamDlcHint": "Solo DLC gratuitos para siempre de juegos que ya tienes. La valoración mínima se aplica a los juegos.",
   "steamBaseMissing": "Falta el juego base",

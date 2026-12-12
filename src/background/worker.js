@@ -1,5 +1,5 @@
 // Fel Good • GPL-3.0
-importScripts('../config.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','allkeyshop.js','access.js');
+importScripts('../config.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','allkeyshop.js','access.js');
 const local=chrome.storage.local;
 const shops=stores;
 let runId=0,stopping=false,currentShop=null,currentWheel=null,stepController;
@@ -315,6 +315,7 @@ async function claim(shop,game,library){
  });
 }
 const epicReasons={
+ region:'Epic indique que cette offre est indisponible dans votre pays',
  frame:'Fenêtre de commande intégrée inaccessible',
  button:'Bouton Obtenir ou état de la bibliothèque non détecté',
  checkout:'Fenêtre de commande non détectée',confirmation:'Commande envoyée, ajout non confirmé',
@@ -335,13 +336,13 @@ async function saveCatalog(shop,games){
   ...(g.dlc?{dlc:true,baseMissing:!!g.baseMissing}:{}),...(g.libraryUnknown?{libraryUnknown:true}:{}),
   upcoming:!!g.upcoming,mobile:g.mobile||null,owned:!!g.owned,kind:g.kind||null,score:g.score,filtered:g.filtered||false
  }));
- await local.set({['catalog:'+shop]:{time:Date.now(),rows,failures:games.failures||[]}});
+ await local.set({['catalog:'+shop]:{time:Date.now(),rows,failures:games.failures||[],...(shop==='Epic Games'?{country:games.country||null}:{})}});
 }
 async function eligible(shop,g){
  const prefs=await setting();
  if(interrupted()||!prefs.enabled.includes(shop)||g.upcoming||g.start>Date.now()||g.end&&g.end<=Date.now())return false;
  if(shop==='Steam')return !g.dlc||prefs.steamDlc===true;
- if(shop==='Epic Games')return (!g.sale||prefs.epicSalesOn)&&(!g.mobile||prefs[g.mobile]);
+ if(shop==='Epic Games')return (!g.country||!prefs.epicCountry||g.country===prefs.epicCountry)&&(!g.sale||prefs.epicSalesOn)&&(!g.mobile||prefs[g.mobile]);
  if(shop!=='Prime Gaming')return true;
  const t=g.kind==='internal'?'AmazonGames':g.kind;
  if(!activeTargets(prefs).includes(t))return false;
@@ -397,6 +398,7 @@ async function scan(shop,hints=[],force=false,listOnly=false){
   if(prior[offerId(row)]>Date.now())row.owned=true;
  }
  await saveCatalog(shop,games);
+ if(games.countryMissing)return status(shop,'Pays de la boutique à vérifier');
  if(listOnly)return;
  if(library===false)return status(shop,'Connexion requise');
  if(library===null)return status(shop,'Vérification de la bibliothèque impossible');
@@ -738,6 +740,10 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
 });
 chrome.storage.local.onChanged.addListener(c=>{
  if(resetting)return;
+ if(c.epicCountry){
+  if(currentShop==='Epic Games')stepController?.abort();
+  void chrome.storage.session?.remove('confirmed:Epic Games');
+ }
  if(currentWheel&&c[currentWheel]&&!c[currentWheel].newValue)stepController.abort();
  if(currentShop&&currentShop!=='Allkeyshop'&&c.enabled&&!(c.enabled.newValue??defaults.enabled).includes(currentShop))stepController.abort();
  if(!busy&&(c.wheel||c.wheelIssue||stores.some(shop=>c[sessionKey(shop)])||c.enabled||Object.keys(c).some(k=>k.startsWith('attente:'))))void updateBadge();

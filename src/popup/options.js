@@ -38,6 +38,10 @@ $('#legacyEmail').oninput=e=>{
  local.set({legacyEmail:validEmail(value)?value:''});
  $('#email-note').textContent=t(value&&!validEmail(value)?'legacyEmailInvalid':'legacyEmailHint');
 };
+$('#epicCountry').onchange=async e=>{
+ const epicCountry=epicCountryCode(e.target.value);
+ await local.set({epicCountry,'catalog:Epic Games':null,'Epic Games':null});
+};
 $('#steamMinimum').onchange=e=>local.set({steamMinimum:Number(e.target.value)||null});
 $('#settings').onclick=()=>{tab(false,false,$('#options').hidden);render()};
 $('#options-done').onclick=()=>tab(false);
@@ -97,8 +101,25 @@ function initLanguage(value){
  fillSelect('#catalog-store',[['',t('all')],...sourcesOnly.map(shop=>[shop,shop])]);
  fillSelect('#steamMinimum',[['',t('steamMinRatingAny')],...[90,80,70,60,50,40,20].map(n=>[n,t('steamMinRatingOption',{PERCENT:n,RATING:t('steamRating'+(n>=80?'VeryPositive':n>=70?'MostlyPositive':n>=40?'Mixed':'MostlyNegative'))})])]);
 }
+function renderEpicMarket(data,active,busy){
+ const select=$('#epicCountry');
+ const selected=epicCountryCode(data.epicCountry);
+ const last=data['catalog:Epic Games'];
+ const auto=(!selected&&last&&Date.now()-last.time<3600000&&epicCountryCode(last.country))||deviceCountry();
+ const key=language+'|'+auto;
+ if(select.dataset.options!==key){
+  const labels=new Intl.DisplayNames([locale()],{type:'region'});
+  const choices=epicCountries.map(code=>[code,labels.of(code)+' ('+code+')']);
+  choices.sort((a,b)=>a[1].localeCompare(b[1],locale()));
+  fillSelect('#epicCountry',[['',t('epicMarketAuto')+(auto?' · '+labels.of(auto)+' ('+auto+')':'')],...choices]);
+  select.dataset.options=key;
+ }
+ select.value=selected||'';
+ select.disabled=!!busy||!active.includes('Epic Games');
+}
 function localizedStatus(text){
  if(language==='fr')return text;
+ if(text==='Pays de la boutique à vérifier')return t('epicMarketUnknown');
  if(text==='Jeu de base manquant')return t('steamBaseMissing');
  if(text==='Vérification de la bibliothèque impossible')return t('steamLibraryUnknown');
  if(text.includes('DLC ajoutés · ')){
@@ -163,6 +184,7 @@ async function renderControls(data,alarm,busy,active,id){
   link.textContent=t('home')+' →';
   button.setAttribute('aria-label',shop+' · '+t('off')+' · '+t('home'));
  }
+ renderEpicMarket(data,active,busy);
  const steam=active.includes('Steam');
  $('#steamMinimum').disabled=!steam;
  $('#steamMinimum').value=steam?prefs.steamMinimum??'':'';
@@ -292,6 +314,7 @@ function renderCatalog(data,active,busy){
  $('#upcoming').open=data.showFuture!==false;
 }
 function issueText(issue){
+ if(issue.code==='region')return t('epicRegionNotice');
  if(language==='fr')return issue.reason;
  const keys={challenge:'healthEpicGate',consent:'healthAction',button:'healthEpicGetButtonMissing',checkout:'healthUnfinished',tab:'healthNetwork'};
  return t(keys[issue.code]||'healthUnfinished')+' ('+(issue.code||'Epic')+')';
@@ -305,7 +328,7 @@ function diagnosticText(data,shop,version){
   if(states.length)lines.push(new Date(row.started).toISOString()+' · '+states.map(s=>s.shop+' '+s.result).join(', '));
  }
  if(!shop||shop==='Epic Games'){
-  const safe=['frame','button','checkout','confirmation','priceTotal','priceTitle','priceAmount','priceConflict','price','balance','consent','challenge','redirect','unverified','tab'];
+  const safe=['region','frame','button','checkout','confirmation','priceTotal','priceTitle','priceAmount','priceConflict','price','balance','consent','challenge','redirect','unverified','tab'];
   const reasons=[...new Set((data['Epic Games']?.issues||[]).map(i=>i.code).filter(c=>safe.includes(c)))];
   if(reasons.length)lines.push('Epic · '+reasons.join(', '));
  }
@@ -325,7 +348,8 @@ async function openReport(shop){
  const report=diagnosticText(data,shop,chrome.runtime.getManifest().version);
  $('#problem').textContent=shop||t('reportProblemFooter');
  const text=data[shop]?.text||'';
- const key=/impossible/.test(text)?'healthNetworkHelp':/Format/.test(text)?'healthChangedHelp':/Abonnement/.test(text)?'primeNoMembershipTooltip':
+ const key=shop==='Epic Games'&&(text==='Pays de la boutique à vérifier'||data[shop]?.issues?.some(issue=>issue.code==='region'))?'epicMarketUnknown':
+  /impossible/.test(text)?'healthNetworkHelp':/Format/.test(text)?'healthChangedHelp':/Abonnement/.test(text)?'primeNoMembershipTooltip':
    /Connexion/.test(text)?'loginSignedOutTooltip':/Vérification requise/.test(text)&&data.interactiveEpic?'healthCaptchaHelp':'healthUnfinishedHelp';
  const help=$('#problem-help');help.replaceChildren();
  if(shop){

@@ -2,12 +2,16 @@
 function epicArt(game){
  return game.keyImages?.find(item=>item?.type==='OfferImageWide')?.url||game.keyImages?.[0]?.url;
 }
-function epicList(payload,now=Date.now()){
+function epicList(payload,now=Date.now(),country=null,excluded=null){
  const games=[];
  const elements=payload.data.Catalog.searchStore.elements;
  if(!Array.isArray(elements))throw new StoreChangedError('Epic');
  const {current,future}=partitionEpicPromotions(elements);
  for(const g of [...current,...future]){
+  if(country&&!epicMarketAllowed(g,country)){
+   excluded?.add(resolveEpicSlug(g));
+   continue;
+  }
   const upcoming=future.includes(g);
   if(!isFullGame(g.title)||!g.categories?.some(c=>['games','bundles'].includes(c.path))||
     g.categories.some(c=>/addons|dlc|demo|mobile|consumable/i.test(c.path))||
@@ -132,6 +136,11 @@ function epicLibraryCheck(text,button,title){
  if(/\b(?:total|amount due|you pay|à payer|montant dû|then|ensuite)\s*:?\s*\d/i.test(rest))return 'priceConflict';
  return 'zero';
 }
+function epicRegionNotice(text){
+ const message=(text||'').replace(/\s+/g,' ');
+ return /\b(?:unavailable|not (?:currently )?available|cannot be purchased|not offered) (?:for (?:purchase|sale) )?(?:in|for) (?:your|this) (?:country|region)\b/i.test(message)||
+  /\b(?:indisponible|pas (?:actuellement )?disponible|non disponible) (?:à l['’]achat )?(?:dans|pour) (?:votre|ce|cette) (?:pays|région)\b/i.test(message);
+}
 function epicStep(key,end,phase,fromFeed=false,title='',bundle=false){
  if(location.origin!=='https://store.epicgames.com'||location.pathname.split(bundle?'/bundle/':'/p/')[1]?.replace(/\/$/,'')!==key)return 'redirect';
  const visible=b=>b.getClientRects().length&&!b.disabled&&b.getAttribute('aria-disabled')!=='true';
@@ -148,7 +157,8 @@ function epicStep(key,end,phase,fromFeed=false,title='',bundle=false){
   if(page.kind==='signedOut')return 'login';
   if(page.kind==='owned')return 'owned';
   if(isEpicUserCheck(page))return 'challenge';
-  if(page.kind!=='get'||!visible(page.button))return 'wait';
+  if(epicRegionNotice(document.querySelector('aside,[data-testid="purchase-sidebar"]')?.innerText))return 'region';
+  if(page.kind!=='get'||!visible(page.button))return epicRegionNotice(document.body?.innerText)?'region':'wait';
   if(fromFeed){
    const sidebar=page.button.closest('aside,[data-testid="purchase-sidebar"],[class*="_sidebar_"]');
    const text=sidebar?.innerText||'';
@@ -171,6 +181,7 @@ function epicStep(key,end,phase,fromFeed=false,title='',bundle=false){
   const root=doc===document?doc.querySelector('[role="dialog"],dialog[open],#webPurchaseContainer'):doc.body;
   if(!root)continue;
   if(/thanks for your order|it['’]s all yours|has been added to your library/i.test(root.innerText))return 'claimed';
+  if(epicRegionNotice(root.innerText))return 'region';
   if(phase==='ordered')continue;
   for(const b of root.querySelectorAll('button,[role="button"]')){
    if(!visible(b)||!['add to library','place order','ajouter à la bibliothèque','passer la commande','passer commande'].includes(label(b)))continue;

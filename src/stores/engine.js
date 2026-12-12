@@ -627,8 +627,9 @@ function renderedText(doc) {
     return doc.body?.innerText ?? "";
 }
 const EPIC_API_URL = "https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=en-US";
-const EPIC_PRODUCT_BASE = "https://store.epicgames.com/en-US";
+const EPIC_PRODUCT_BASE = "https://store.epicgames.com";
 const EPIC_FREE_GAMES_URL = "https://store.epicgames.com/en-US/free-games";
+// Keep checkout labels readable by the parser. Language never sets the offer country.
 function withEpicEnglishLocale(url) {
     try {
         const parsed = new URL(url);

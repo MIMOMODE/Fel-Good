@@ -16,6 +16,10 @@ Use a separate browser profile for development. The first automatic claim is sch
 | `scripts/build.mjs` | Chrome package and Firefox manifest and API conversion |
 | `docs/` | User guides, release notes and screenshots |
 
+## Epic country detection
+
+The local lookup in `src/epic-region.js` uses public-domain data from [IANA’s time zone database](https://www.iana.org/time-zones), release 2026f. The country list comes from `iso3166.tab`. Keep the country for each location in `zone.tab`, then add aliases from `backward` only where a country has not already been assigned. This preserves distinct countries that share a clock. The extension does not contact a geolocation service.
+
 ## Run locally
 
 Load the repository root as an unpacked extension in Chrome. Run these commands from the root with Node.js 22 or newer.

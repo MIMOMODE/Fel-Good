@@ -31,7 +31,7 @@ const optional={
 const stores=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft'];
 const defaults={
  enabled:stores.slice(0,3),hours:6,autoClaim:true,dailyHour:null,checkOnStartup:true,
- steamMinimum:null,steamDlc:false,epicSalesOn:true,android:false,ios:false,wheel:false,aksSpin:false,steamKeys:false,
+ steamMinimum:null,steamDlc:false,epicCountry:null,epicSalesOn:true,android:false,ios:false,wheel:false,aksSpin:false,steamKeys:false,
  primeTargets:null,legacyEmail:'',interactiveEpic:false
 };
 const targets=['AmazonGames','Epic','GOG','Windows','Legacy'];
