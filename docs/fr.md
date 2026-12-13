@@ -2,7 +2,7 @@
 
 Fel Good vérifie les offres gratuites de Steam, Epic Games et GOG avec les comptes ouverts dans votre navigateur. Vous pouvez aussi consulter les offres dans Radar avant de décider quoi récupérer.
 
-[Télécharger pour Chrome](https://github.com/MIMOMODE/Fel-Good/releases/latest/download/Fel-Good-chrome.zip) · [Télécharger pour Firefox](https://github.com/MIMOMODE/Fel-Good/releases/latest/download/Fel-Good-firefox.zip) · [English](../README.md)
+[Télécharger pour Chrome](https://github.com/MIMOMODE/Fel-Good/releases/latest/download/Fel-Good-chrome.zip) · [Télécharger pour Firefox](https://github.com/MIMOMODE/Fel-Good/releases/latest/download/Fel-Good-firefox.zip) · [English](../README.md) · [الدليل بالعربية](ar.md)
 
 ![Collecte avec trois boutiques actives et le prochain passage programmé](screenshots/collect-fr.png)
 
@@ -23,9 +23,15 @@ Chrome 116 ou une version plus récente est nécessaire. Si Chrome ne trouve pas
 
 Avec Firefox 142 ou plus récent, décompressez **Fel-Good-firefox.zip**. Ouvrez `about:debugging#/runtime/this-firefox`, cliquez sur **Charger un module complémentaire temporaire** et choisissez le fichier `manifest.json`. Cette version est non signée. Firefox retire le module temporaire à la fermeture du navigateur.
 
+## Changer de langue
+
+Ouvrez **Paramètres** avec le bouton à curseurs, puis sélectionnez **العربية** dans le menu des langues. L’interface passe de droite à gauche. Le choix reste enregistré dans ce profil et ne change pas le pays du magasin Epic Games.
+
 ## Choisir les boutiques et la fréquence
 
-La récupération automatique est active à l’installation. Fel Good consulte d’abord les catalogues et attend 30 minutes avant la première récupération. Pour prendre le temps de choisir, cliquez sur **Récupération auto** dans la bannière. Vous pourrez toujours utiliser **Récupérer** quand vous le souhaitez.
+La récupération automatique est active à l’installation. Fel Good consulte d’abord les catalogues et attend 30 minutes avant la première récupération. Pour prendre le temps de choisir, cliquez sur **Récupération auto** dans la bannière. Les boutons individuels restent disponibles.
+
+Dans **Collecte**, le bouton **Récupérer** d’une boutique lance uniquement cette boutique. Pour choisir un jeu ou un DLC, ouvrez **Radar** et cliquez sur **Récupérer** en face de son titre. Fel Good vérifie à nouveau l’offre avant de la récupérer. Microsoft traite les codes Windows de Prime Gaming. Ces actions laissent les roues et la programmation inchangées. Pour choisir chaque jeu vous-même, mettez la récupération automatique en pause.
 
 Connectez-vous aux boutiques dans le même profil de navigateur. Dans **Collecte**, désactivez celles qui ne vous intéressent pas. Les préférences restent en mémoire. Pour certaines boutiques, le navigateur vous demandera un accès supplémentaire. Un seul accord suffit, même si la fenêtre se ferme.
 
@@ -57,7 +63,7 @@ Les codes sont souvent à usage unique. Vérifiez le compte connecté avant d’
 
 ## Utiliser les roues
 
-Dans **Collecte**, les roues apparaissent sous les jeux. **Récupérer** et les passages programmés vérifient les deux sections. Dans **Historique**, les tours apparaissent sous les jeux récupérés. Le diagnostic distingue aussi les deux activités. « IndieGala ok » dans la partie jeux indique uniquement que la vérification de la boutique s’est terminée sans alerte.
+Dans **Collecte**, les roues apparaissent sous les jeux. **Tout récupérer** et les passages programmés vérifient les deux sections. Dans **Historique**, les tours apparaissent sous les jeux récupérés. Le diagnostic distingue aussi les deux activités. « IndieGala ok » dans la partie jeux indique uniquement que la vérification de la boutique s’est terminée sans alerte.
 
 **IndieGala.** Activez la boutique puis sa roue. Pour la lancer séparément, choisissez **Vérifier et tourner**. Fel Good attend un nouveau libellé et vérifie sur une autre page que le tour a été consommé avant d’enregistrer le lot. Si la confirmation reste en attente, cliquez sur **Actualiser**. Sans libellé, un seul nouvel essai est possible après deux minutes si deux visites successives montrent que la roue est toujours disponible. Si elle est indisponible et que le lot reste inconnu, consultez votre bibliothèque.
 
@@ -65,7 +71,9 @@ Dans **Collecte**, les roues apparaissent sous les jeux. **Récupérer** et les 
 
 Une fois connecté, Fel Good clique sur « Spin » sur la [page des récompenses](https://www.allkeyshop.com/blog/reward-program/) dès que la roue est disponible. Un tarif affiché comme payant bloque le tour. Sans tarif affiché, le site peut tout de même débiter des points, en particulier si vous avez déjà joué ailleurs.
 
-Fel Good mémorise la tentative dans ce profil avant le clic. Même en cas de redémarrage ou de résultat incertain, il attend le jour suivant, à partir de minuit local. Une roue verrouillée ou une session déconnectée laisse la tentative disponible. Un tour détecté ne garantit aucun lot.
+Fel Good mémorise la tentative dans ce profil avant le clic. Même en cas de redémarrage ou de résultat incertain, il attend le jour suivant, à partir de minuit local. Une roue verrouillée ou une session déconnectée laisse la tentative disponible. Le bouton **Vérifier et tourner** permet aussi de lancer Allkeyshop seul, avec la même limite quotidienne.
+
+Quand la roue s’arrête, Fel Good affiche le nom de la case sélectionnée dans **Collecte** et conserve les sept derniers tours sous **Historique → Roues**. Si le résultat est ambigu, le lot reste inconnu. Seul Allkeyshop peut confirmer le crédit sur votre compte.
 
 ![Roues avec un exemple de lot IndieGala et un tour Allkeyshop détecté](screenshots/wheels-fr.png)
 

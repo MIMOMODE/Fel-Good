@@ -149,7 +149,8 @@ test('report preview is allow-listed and translations cover settings, pending st
   wheelAttempt:{label:'private'},wheelHistory:[{label:'private'}]},'IndieGala','1.1');
  assert.match(wheelReport,/IndieGala ok[\s\S]*Roues[\s\S]*IndieGala unconfirmed/);
  assert.doesNotMatch(wheelReport,/private|Allkeyshop/);
- const dictionaries=vm.runInContext('translations',c);assert.equal(Object.keys(dictionaries).length,10);
+ const dictionaries=vm.runInContext('translations',c);assert.equal(Object.keys(dictionaries).length,11);
+ assert.deepEqual(Object.keys(dictionaries).sort(),Object.keys(vm.runInContext('languages',c)).sort());
  for(const messages of Object.values(dictionaries)){
   for(const key of Object.keys(dictionaries.en))assert(messages[key],key);
   for(const [,key] of fs.readFileSync('src/popup/panel.html','utf8').matchAll(/data-t="(\w+)"/g))assert(messages[key],key);
@@ -194,4 +195,107 @@ test('permission refusal suppresses mobile, wheel and Legacy actions',async()=>{
  await c.checkWheel();assert.equal((await c.chrome.storage.local.get('wheelCheck')).wheelCheck.status,'permission');
  c.request=async()=>new Response(JSON.stringify({data:{Catalog:{searchStore:{elements:[]}}}}));
  const games=await c.epicDiscover();assert.equal(games.length,0);assert.equal(games.failures[0],'android');
+});
+function claimFixture(){
+ const {ctx:c,db,secret,runtime,clock}=mock({enabled:['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft'],
+  wheel:true,aksSpin:true,steamDlc:true,android:true,ios:true,autoClaim:false,lastCheck:987});
+ const calls=[],claimed=[];
+ c.sources=async(active,force,save)=>{calls.push(['sources',...active,save]);return []};
+ c.discover=async shop=>{calls.push(['listing',shop]);const kind=shop==='Prime Gaming'?'internal':null;return [{key:'a',title:'A',kind},{key:'b',title:'B',kind}]};
+ c.claim=async(shop,g)=>{claimed.push([shop,g.key,g.mobile||g.kind||null]);return 'claimed'};
+ c.checkWheel=c.checkAllkeyshop=async()=>calls.push(['wheel']);
+ c.retryCodes=async(id,target)=>calls.push(['codes',target]);
+ c.steamLibrary=async()=>new Set();
+ const send=(message,url=runtime.getURL('src/popup/panel.html#more'))=>new Promise(resolve=>runtime.onMessage.fire(message,{url},resolve));
+ const run=async(claimShop,offer=null)=>{
+  assert(await send({claimShop,offer}));
+  await Promise.all(vm.runInContext('[...jobs]',c));
+  assert.equal(db.scanResult.result,'done');
+ };
+ return {c,db,secret,clock,claimed,calls,send,run};
+}
+test('a shop-only claim leaves other stores, both wheels and the scheduled collection untouched',async()=>{
+ for(const shop of ['Steam','Epic Games','GOG','IndieGala','Prime Gaming']){
+  const {db,calls,clock,run,claimed}=claimFixture();
+  const alarm={scheduledTime:123456};
+  clock.set('offline',alarm);
+  await run(shop);
+  assert.deepEqual(calls,[['sources',shop,false],['listing',shop]]);
+  const kind=shop==='Prime Gaming'?'internal':null;
+  assert.deepEqual(claimed,[[shop,'a',kind],[shop,'b',kind]]);
+  assert.equal(db.lastCheck,987);assert.equal(db.autoClaim,false);assert.equal(db.enabled.length,6);
+  assert.equal(clock.get('offline'),alarm);
+ }
+});
+test('Radar rechecks availability and claims only the requested platform, preserving unrelated items',async()=>{
+ const {c,db,secret,claimed,run}=claimFixture();
+ const offers=[{key:'one',title:'Desktop'},{key:'one',title:'Mobile',mobile:'android'},{key:'two',title:'Other'}];
+ const expires=Date.now()+100000;
+ secret['confirmed:Epic Games']={two:expires};
+ c.discover=async()=>offers.map(g=>({...g}));
+ await run('Epic Games',c.claimKey(offers[1]));
+ assert.deepEqual(claimed,[['Epic Games','one','android']]);
+ assert.equal(db['catalog:Epic Games'].rows.length,3);
+ assert.equal(db['catalog:Epic Games'].rows[0].owned,false);
+ assert.equal(db['catalog:Epic Games'].rows[1].owned,true);
+ assert.equal(secret['confirmed:Epic Games'].two,expires);
+ assert.equal(db['jeu:Epic Games:one'].variant,'android');
+});
+test('a stale or ineligible Radar selection never falls back to a different game',async()=>{
+ for(const patch of [{key:'gone'},{end:1},{start:Date.now()+60000},{owned:true},{upcoming:true},{bundle:true},{mobile:'ios'},{sale:true},{duplicate:true}]){
+  const {c,db,claimed,run}=claimFixture();
+  db.epicSalesOn=false;
+  const offer={key:'chosen',title:'Game'},changed={...offer,...patch};
+  c.discover=async()=>[changed,...(patch.duplicate?[changed]:[]),{title:'Other',key:'other'}];
+  await run('Epic Games',c.claimKey(offer));
+  assert.deepEqual(claimed,[],JSON.stringify(patch));
+ }
+});
+test('Microsoft selects only Windows offers and matching pending codes. A single Prime game never retries unrelated codes',async()=>{
+ const {c,db,calls,claimed,run}=claimFixture();
+ const prime=[{key:'a',title:'One',kind:'Windows'},{key:'b',title:'Two',kind:'internal'}];
+ c.discover=async shop=>{assert.equal(shop,'Prime Gaming');return prime.map(g=>({...g}))};
+ await run('Microsoft');
+ assert.deepEqual(claimed,[['Prime Gaming','a','Windows']]);
+ assert.equal(db.Microsoft.text,'1 jeu ajouté');
+ await run('Prime Gaming',c.claimKey(prime[1]));
+ assert.deepEqual(claimed[1],['Prime Gaming','b','internal']);
+ assert.deepEqual(calls.filter(row=>row[0]==='codes'),[['codes','Microsoft']]);
+ db.enabled=['Microsoft'];
+ await run('Microsoft');
+ assert.equal(claimed.length,2);assert.equal(db.Microsoft.text,'Activez aussi Prime Gaming');
+});
+test('only the extension panel can select an enabled store and a malformed request cannot start a full claim',async()=>{
+ const {c,send,db,calls,run}=claimFixture();
+ const request={claimShop:'Steam',offer:null};
+ for(const bad of [{claimShop:'Steam'},{claimShop:'Other',offer:null},{...request,offer:''},{...request,offer:{}},{claimShop:'Microsoft',offer:'abc'}])
+  assert.equal(await send(bad),false);
+ assert.equal(await send(request,'https://example.org/'),false);
+ db.enabled=['GOG'];
+ await run('Steam');assert.deepEqual(calls,[]);
+ db.enabled=['Steam'];
+ const first=send(request);
+ assert.equal(await send(request),false);
+ assert(await first);await Promise.all(vm.runInContext('[...jobs]',c));
+ assert.equal(calls.filter(row=>row[0]==='listing').length,1);
+});
+test('Arabic covers all controls, preserves placeholders and restores LTR when switching language',()=>{
+ const {ctx:c}=mock();
+ c.document={documentElement:{}};
+ const dict=vm.runInContext('translations',c);
+ const slots=text=>text.match(/\$[A-Z_]+\$/g)?.sort()||[];
+ for(const [key,en] of Object.entries(dict.en)){
+  // One game is written out in the Arabic singular.
+  if(key!=='headerClaimedCount_one')assert.deepEqual(slots(dict.ar[key]),slots(en),key);
+  if(!['legacyEmailPlaceholder','catalogLocale'].includes(key)&&/[a-z]/i.test(en.replace(/\$[A-Z_]+\$/g,'')))assert.match(dict.ar[key],/\p{Script=Arabic}/u,key);
+ }
+ c.setDocumentLanguage('ar');
+ assert.equal(c.document.documentElement.lang,'ar');assert.equal(c.document.documentElement.dir,'rtl');
+ assert.equal(c.t('claimAll'),'جمع الكل');
+ assert.match(c.t('indieGalaLastPrize',{PRIZE:'10€ HRKGame',DATE:'13:30'}),/\u206810€ HRKGame\u2069/);
+ assert.deepEqual([0,1,2,3,12,100].map(n=>c.countLabel(n)),['لم تُضف أي لعبة بعد','تمت إضافة لعبة واحدة',
+  'تمت إضافة لعبتين','تمت إضافة '+c.formatNumber(3)+' ألعاب','تمت إضافة '+c.formatNumber(12)+' لعبة','تمت إضافة '+c.formatNumber(100)+' لعبة']);
+ c.setDocumentLanguage('en');assert.equal(c.document.documentElement.dir,'ltr');assert.equal(c.countLabel(2),'2 games claimed');
+ c.setDocumentLanguage('zh_TW');assert.equal(c.locale(),'zh-TW');
+ c.setDocumentLanguage('unknown');assert.equal(c.locale(),'fr');assert.equal(c.document.documentElement.dir,'ltr');
 });

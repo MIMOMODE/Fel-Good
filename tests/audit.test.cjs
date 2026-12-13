@@ -20,6 +20,10 @@ for(const path of ['src','assets'].flatMap(dir=>fs.readdirSync(dir,{recursive:tr
   if(page==='src/config.js'){
    assert(code.includes("Allkeyshop:['www.allkeyshop.com']"));
    assert(code.includes("const rewardsPage='"+wheelLink+"'"));
+  }else if(page==='src/popup/help-ar.html'){
+   const terms='href="https://www.allkeyshop.com/blog/terms-of-service/"';
+   assert(code.includes(terms));
+   assert(!code.replace(terms,'').includes('allkeyshop.com'));
   }else{
    assert.equal(page,'src/popup/panel.html');
    assert(code.includes('href="'+wheelLink+'"'));

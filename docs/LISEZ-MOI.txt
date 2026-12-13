@@ -1,4 +1,4 @@
-Fel Good 1.2.2 — 12 décembre 2026
+Fel Good 1.2.3 — 13 décembre 2026
 
 Installation et mise à jour
 
@@ -14,11 +14,13 @@ Firefox 142 ou version ultérieure. Décompressez Fel-Good-firefox.zip. Pour un 
 
 Premiers pas
 
-Connectez-vous aux boutiques dans le même profil. Steam, Epic Games et GOG sont actifs par défaut. La première installation consulte les catalogues puis attend 30 minutes avant de lancer la collecte. Le bouton Récupérer la lance immédiatement. Pour suspendre l’automatisation sans changer les boutiques, cliquez sur le bouton vert dans la bannière. Une collecte manuelle reste possible. Annuler interrompt un passage en cours. Les opérations déjà envoyées ne peuvent pas être annulées.
+Connectez-vous aux boutiques dans le même profil. Steam, Epic Games et GOG sont actifs par défaut. La première installation consulte les catalogues puis attend 30 minutes avant de lancer la collecte. Le bouton Tout récupérer lance toutes les boutiques et les roues actives. Pour suspendre l’automatisation sans changer les boutiques, cliquez sur le bouton vert dans la bannière. Une collecte manuelle reste possible. Annuler interrompt un passage en cours. Les opérations déjà envoyées ne peuvent pas être annulées.
+
+Dans Collecte, le bouton Récupérer d’une boutique lance uniquement cette boutique. Pour choisir un jeu ou un DLC, ouvrez Radar et cliquez sur Récupérer en face de son titre. Fel Good vérifie à nouveau l’offre avant de la récupérer. Microsoft traite les codes Windows de Prime Gaming. Ces actions laissent les roues et la programmation inchangées. Pour choisir chaque jeu vous-même, mettez la récupération automatique en pause.
 
 Choisissez un passage au démarrage uniquement, toutes les 1, 6 ou 12 heures, ou une fois par jour. Le réglage quotidien accepte une heure locale précise, de 0 h à 23 h. Sans heure précise, le délai est de 24 heures. L’interrupteur de démarrage ajoute un passage indépendant, même avant l’heure choisie. Après une mise en veille, un seul rattrapage est prévu. Le navigateur doit fonctionner. Si toutes les boutiques sont injoignables, un nouvel essai est prévu après 15 minutes en mode périodique.
 
-Le bouton à curseurs, à côté du thème, ouvre les paramètres et le sélecteur de langue. Le français reste la langue initiale. Les noms des jeux, les pages des boutiques et les détails techniques peuvent rester dans leur langue d’origine.
+Le bouton à curseurs, à côté du thème, ouvre les paramètres et le sélecteur de langue. Le français reste la langue initiale. Pour l’arabe, sélectionnez « العربية ». L’interface et l’aide s’affichent alors de droite à gauche. Les noms des jeux, les pages des boutiques et les détails techniques peuvent rester dans leur langue d’origine.
 
 Boutiques
 
@@ -45,7 +47,7 @@ Si vous activez la roue Allkeyshop, Fel Good utilise votre session connectée et
 
 Fel Good enregistre la tentative dans le profil avant le clic. Même après un redémarrage ou en l’absence de résultat, il attend la première collecte après minuit local pour réessayer. Si vous êtes déconnecté ou si la roue est verrouillée, la tentative reste disponible.
 
-Dans Historique, les lots IndieGala et les tours Allkeyshop apparaissent séparément des jeux récupérés. Un tour Allkeyshop détecté ne garantit aucun lot. Dans le diagnostic, « IndieGala ok » sous Jeux gratuits concerne uniquement la boutique. Consultez Roues pour le dernier état de chaque roue.
+Dans Historique, les lots IndieGala et les tours Allkeyshop apparaissent séparément des jeux récupérés. Fel Good conserve les sept derniers tours Allkeyshop et le nom du lot indiqué par la roue quand il est identifiable. Seul le site confirme le crédit sur votre compte. Le bouton Vérifier et tourner sur la carte Allkeyshop utilise la même limite quotidienne que la collecte automatique. Dans le diagnostic, « IndieGala ok » sous Jeux gratuits concerne uniquement la boutique. Consultez Roues pour le dernier état de chaque roue.
 
 Collecte silencieuse et codes
 

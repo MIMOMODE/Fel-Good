@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s);
 const shops=stores;
+const numberFor=n=>typeof formatNumber==='function'?formatNumber(n):String(n);
 const textFor=(key,fr)=>typeof t==='function'?t(key):fr;
 const login=['https://store.steampowered.com/login/','https://www.epicgames.com/id/login?lang=fr&redirectUrl=https%3A%2F%2Fstore.epicgames.com%2Ffr%2F','https://www.gog.com/account','https://freebies.indiegala.com/','https://luna.amazon.com/claims/home',redeemURL];
 const local=chrome.storage.local;
@@ -46,6 +47,20 @@ function bindSwitch(input,key){
   }
  };
 }
+let singleRequest=null;
+async function claimOnly(button,shop,offer=null){
+ if(button.disabled||singleRequest)return;
+ button.disabled=true;
+ singleRequest=shop;
+ clearTimeout(finishTimer);finishTimer=0;
+ try{
+  if(!await chrome.runtime.sendMessage({claimShop:shop,offer})){
+   singleRequest=null;
+   toast(t('claimNowButtonBusy'));
+  }
+ }catch{singleRequest=null;toast(t('unavailable'))}
+ finally{await render()}
+}
 for(const [i,shop] of shops.entries()){
  const row=el($('#shops'),'div','','shop');
  logo(row,i);
@@ -57,13 +72,20 @@ for(const [i,shop] of shops.entries()){
  const a=el(row,'a','Ouvrir ↗');
  a.href=login[i];a.target='_blank';a.rel='noopener noreferrer';
  a.setAttribute('aria-label','Connexion à '+shop);
+ const claim=el(row,'button','','claim-one');
+ claim.hidden=true;
+ claim.onclick=()=>claimOnly(claim,shop);
  const input=el(row,'input');input.type='checkbox';input.role='switch';
  input.setAttribute('aria-label','Activer la collecte sur '+shop);
  bindSwitch(input,shop);
- rows.push({row,status,input,a});
+ rows.push({row,status,input,a,claim});
 }
-const time=t=>new Date(t).toLocaleTimeString(typeof locale==='function'?locale():'fr-FR',{hour:'2-digit',minute:'2-digit'});
-const date=t=>new Date(t).toLocaleDateString(typeof locale==='function'?locale():'fr-FR',{day:'numeric',month:'short',year:'numeric'});
+const displayLocale=()=>typeof locale!=='function'?'fr-FR':locale()==='ar'?'ar-u-nu-arab':locale();
+const time=t=>new Date(t).toLocaleTimeString(displayLocale(),{hour:'2-digit',minute:'2-digit'});
+function date(stamp){
+ const text=new Date(stamp).toLocaleDateString(displayLocale(),{day:'numeric',month:'short',year:'numeric'});
+ return displayLocale().startsWith('ar')?'\u2067'+text+'\u2069':text;
+}
 const historyStore=$('#history-store');
 const categories=['',...shops,'Legacy Games','except-steam'].map(value=>{
  const option=el(historyStore,'option');
@@ -84,10 +106,10 @@ function historyList(){
  const selected=historyStore.value;
  const found=saved.filter(g=>(g.title+' '+g.shop+(g.dlc?' DLC':'')).toLocaleLowerCase().includes(q));
  for(const {option,value,label} of categories){
-  option.textContent=(value==='except-steam'?textFor('except',label):value||textFor('all',label))+' ('+found.filter(g=>matchesStore(g,value)).length+')';
+  option.textContent=(value==='except-steam'?textFor('except',label):value||textFor('all',label))+' ('+numberFor(found.filter(g=>matchesStore(g,value)).length)+')';
  }
  const games=found.filter(g=>matchesStore(g,selected));
- $('#matches').textContent=games.length+' / '+saved.length;
+ $('#matches').textContent=numberFor(games.length)+' / '+numberFor(saved.length);
  $('#reset-history').hidden=!selected&&!q;
  if(!games.length){
   const empty=el(list,'div','','empty');
@@ -124,7 +146,7 @@ function scanState(state,label,step){
  button.setAttribute('aria-busy',String(state==='busy'));
  $('#collect').dataset.state=state;
  $('#scan span').textContent=label;
- $('#fraction').textContent=step?(step.index+1)+' / '+step.total:'';
+ $('#fraction').textContent=step?numberFor(step.index+1)+' / '+numberFor(step.total):'';
  meter.max=step?.total||1;
  meter.value=step?.index??0;
 }
@@ -140,6 +162,10 @@ function showScan(data,busy,active){
   scanState('busy',step?(step.wheelOnly?textFor('wheelTitle','Roues'):textFor('scheduleCheckLabel','Vérification'))+' · '+step.shop:textFor('claimNowButtonBusy','Recherche…'),step);
  }else if(!active.length){
   scanState('off',textFor('paused','Collecte en pause'));
+ }else if(data.scanResult?.only){
+  // The status belongs to the selected row. Keep the full-claim button explicit.
+  previousStep=null;
+  scanState('idle',textFor('claimAll','Tout récupérer'));
  }else if(previousStep&&data.scanResult?.started===previousStep){
   const result=data.scanResult.result;
   const added=saved.filter(g=>g.claimed>=previousStep);
@@ -148,7 +174,7 @@ function showScan(data,busy,active){
   previousStep=null;
   clearTimeout(finishTimer);
   finishTimer=setTimeout(()=>{finishTimer=0;render()},2700);
- }else if(!finishTimer)scanState('idle',textFor('claimNowButton','Récupérer maintenant'));
+ }else if(!finishTimer)scanState('idle',textFor('claimAll','Tout récupérer'));
 }
 async function render(){
  const id=++renderID;
@@ -162,12 +188,17 @@ async function render(){
  saved=Object.entries(data).filter(([k])=>k.startsWith('jeu:')).map(([,v])=>v).sort((a,b)=>b.claimed-a.claimed);
  const busy=data.running&&Date.now()-(data.scanStep?.time||data.running)<1200000;
  $('#hours').value=data.hours??6;
- $('#count').textContent=saved.length;
+ $('#count').textContent=numberFor(saved.length);
  showScan(data,busy,data.aksSpin?[...active,'Allkeyshop']:active);
  for(const [i,shop] of shops.entries()){
-  const {input,status,row}=rows[i];input.checked=active.includes(shop);
+  const {input,status,row,claim}=rows[i];input.checked=active.includes(shop);
   const scanning=input.checked&&busy&&!data.scanStep?.wheelOnly&&data.scanStep?.shop===shop;
   row.dataset.scanning=!!scanning;
+  claim.hidden=!input.checked||shop==='Microsoft'&&!active.includes('Prime Gaming');
+  claim.disabled=!!busy||pendingInputs.has(input);
+  claim.textContent=textFor('claimNowButton','Récupérer');
+  claim.setAttribute('aria-label',claim.textContent+' · '+shop);
+  claim.setAttribute('aria-busy',String(!!scanning));
   const hint=['','','','Jeux gratuits','Prime existant requis','Codes Prime uniquement'][i];
   status.textContent=shop==='Microsoft'?(input.checked&&!active.includes('Prime Gaming')?'Activez aussi Prime Gaming':hint):input.checked?data[shop]?.text||'En attente':hint||'Désactivée';
   const session=input.checked?currentSession(data,shop):null;
@@ -253,6 +284,13 @@ $('#scan').onclick=async()=>{
 let renderTimer;
 local.onChanged.addListener(changes=>{
  clearTimeout(renderTimer);
+ if(changes.scanResult?.newValue&&singleRequest){
+  const shop=singleRequest;singleRequest=null;
+  if(!$('#radar').hidden)void local.get(shop).then(data=>{
+   const message=data[shop]?.text;
+   toast(shop+' · '+(changes.scanResult.newValue.result==='cancelled'?t('cancelled'):message?localizedStatus(message):t('done')));
+  });
+ }
  if(changes.running||changes.scanStep||changes.cancelling)void render();else renderTimer=setTimeout(render,90);
  if(changes.enabled){
   const {newValue,oldValue}=changes.enabled;
@@ -273,7 +311,7 @@ async function showSources(){
  const country=epicCountryCode(epicCountry)||(catalog&&Date.now()-catalog.time<3600000&&epicCountryCode(catalog.country))||deviceCountry();
  const games=extraFeeds&&discovery?discovery.games.filter(g=>enabled.includes(g.shop)&&g.end>Date.now()&&
   (g.shop!=='Epic Games'||country&&g.region===country)):[];
- $('#source-state').textContent=!extraFeeds?t('off'):!discovery?t('waiting'):games.length+' · '+time(discovery.time)+(discovery.failed.length?' · '+t('unavailable')+' '+discovery.failed.join(', '):'');
+ $('#source-state').textContent=!extraFeeds?t('off'):!discovery?t('waiting'):numberFor(games.length)+' · '+time(discovery.time)+(discovery.failed.length?' · '+t('unavailable')+' '+discovery.failed.join(', '):'');
  const issues=enabled.includes('Epic Games')?epic?.issues||[]:[];
  for(const g of issues){
   if(!/^[\w-]+$/.test(g.key))continue;

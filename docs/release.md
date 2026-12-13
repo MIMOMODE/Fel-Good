@@ -1,16 +1,20 @@
-## Update Fel Good from Chrome
+## Fel Good 1.2.3
 
-With Fel Good 1.2.2, **Update** checks GitHub Releases when you click it. If a newer stable version is available, Fel Good verifies the archive, replaces the changed files and reloads itself. There is no separate updater to install.
+### العربية
 
-### Coming from 1.2.1 or earlier?
+اختر **العربية** من قائمة اللغات في الإعدادات. تدعم الواجهة الآن القراءة من اليمين إلى اليسار، بما في ذلك العروض والسجل وجوائز العجلات وشاشة التحديث. راجع [دليل التثبيت بالعربية](https://github.com/MIMOMODE/Fel-Good/blob/v1.2.3/docs/ar.md).
 
-Extract `Fel-Good-chrome.zip` into your existing Fel Good folder and click **Reload** once in `chrome://extensions`. Leave Developer mode on. Keep the same folder and profile to preserve your settings and history.
+### What changed
 
-### The next time an update is available
+- Choose **العربية** in Settings for an Arabic interface, right-to-left layout, localized counts and dates, and an Arabic help page. Your existing language and store region stay unchanged.
+- Use **Claim now** on one store, or pick a single game or DLC in Radar. Individual claims leave the wheels and your schedule alone. Pause auto-claim if you want to pick every game yourself.
+- Allkeyshop now handles a paused animation in a minimized window. When the wheel stops, the selected prize appears in Collect and History. Unclear results stay marked as unknown. Only the site can confirm delivery. [Allkeyshop’s rules](https://www.allkeyshop.com/blog/terms-of-service/) prohibit reward bots and allow account suspension. This option is off by default.
 
-Allow downloads from GitHub and select the folder containing the `manifest.json` already loaded in Chrome. Fel Good remembers the folder. Chrome may ask you to renew access.
+### Updating
 
-Fel Good checks the ZIP against GitHub’s SHA-256 digest and stops if you choose the wrong folder or if local edits would be overwritten. If your browser blocks writing or the new version requires additional permissions, use the manual ZIP link. Firefox updates remain manual.
+**Chrome 1.2.2 users** can click **Update** in Fel Good. When prompted, allow GitHub downloads and select the folder already loaded in Chrome. The extension verifies both packages, replaces changed files and reloads itself. If your files have local edits, back them up before updating manually.
+
+**Earlier versions** require one manual update. Extract the Chrome ZIP over the current folder and reload Fel Good from `chrome://extensions`. Firefox updates remain manual. No additional browser permissions are required in 1.2.3.
 
 ## Installation
 

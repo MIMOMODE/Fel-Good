@@ -62,8 +62,7 @@ async function prepare(){
 }
 async function openInstaller(){
  const prefs=await chrome.storage.local.get({language:'fr',theme:'dark'});
- language=Object.hasOwn(languages,prefs.language)?prefs.language:'fr';
- document.documentElement.lang=locale();
+ setDocumentLanguage(prefs.language);
  document.body.dataset.theme=prefs.theme;
  el('title').textContent=t('updateTitle');
  document.title='Fel Good · '+t('updateTitle');

@@ -22,6 +22,9 @@ function wheelView(prefs,busy,now=new Date()){
  return {status:'waiting',text:'wheelWaiting',action:'spin'};
 }
 
+function aksPrizeAt(prefs,time){
+ return prefs.aksPrizes?.find(prize=>prize.time===time)?.label;
+}
 function wheelEntries(prefs){
  const entries=(prefs.wheelHistory||[]).filter(p=>p.confirmed&&p.label&&Number.isFinite(p.wonAt))
   .map(p=>({shop:'IndieGala',label:p.label,time:p.wonAt}));
@@ -29,7 +32,7 @@ function wheelEntries(prefs){
  if(prize?.confirmed&&prize.label&&Number.isFinite(prize.wonAt)&&!entries.some(e=>e.time===prize.wonAt))
   entries.push({shop:'IndieGala',label:prize.label,time:prize.wonAt});
  for(const stamp of prefs.aksHistory||[]){
-  if(Number.isFinite(stamp))entries.push({shop:'Allkeyshop',label:t('aksObserved'),time:stamp});
+  if(Number.isFinite(stamp))entries.push({shop:'Allkeyshop',label:aksPrizeAt(prefs,stamp)||t('aksObserved'),time:stamp});
  }
  if(Number.isFinite(prefs.allkeyshopSpunAt)&&!entries.some(e=>e.shop==='Allkeyshop'&&sameWheelDay(e.time,new Date(prefs.allkeyshopSpunAt))))
   entries.push({shop:'Allkeyshop',label:t('wheelMarked'),time:prefs.allkeyshopSpunAt});
@@ -83,11 +86,17 @@ function renderWheels(prefs,busy){
  const state=scanning?'checking':observed?'observed':marked?'marked':!input.checked?'off':pending?'unconfirmed':current?check.status:'waiting';
  const text=({checking:'claimNowButtonBusy',observed:'aksObserved',marked:'wheelMarked',off:'aksAuto',waiting:'aksWaiting',unconfirmed:'aksUnconfirmed'})[state]||key;
  const at=observed?prefs.aksHistory[0]:marked?prefs.allkeyshopSpunAt:pending?prefs.aksAttempt:current?check.time:null;
- status.textContent=t(text)+(at&&!['off','checking'].includes(state)?' · '+time(at):'');
+ const prize=state==='observed'&&aksPrizeAt(prefs,at);
+ status.textContent=prize?t('indieGalaLastPrize',{PRIZE:prize,DATE:time(at)}):
+  t(text)+(at&&!['off','checking'].includes(state)?' · '+time(at):'');
  status.dataset.done=observed;
  status.dataset.state=state;
  $('#aks-card').dataset.scanning=scanning;
  $('#aks-open').hidden=state!=='login';
+ const spin=$('#aks-spin');
+ spin.hidden=!input.checked||observed||marked||sameWheelDay(prefs.aksAttempt)||state==='login'||state==='paid';
+ spin.disabled=!!busy;
+ spin.setAttribute('aria-label','Allkeyshop · '+t('wheelSpin'));
  renderWheelHistory(prefs);
 }
 
@@ -110,6 +119,7 @@ function bindWheels(){
   }catch{toast(t('unavailable'))}
   finally{await render()}
  }
+ $('#aks-spin').onclick=e=>check(e.currentTarget,'aks-wheel');
  $('#indie-spin').onclick=e=>{
   const button=e.currentTarget;
   if(button.dataset.action==='home'){

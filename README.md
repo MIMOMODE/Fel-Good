@@ -2,7 +2,7 @@
 
 Fel Good is a browser extension that checks Steam, Epic Games and GOG for games you can keep. It uses the accounts already signed in to your browser. You can let it check on a schedule, or open Radar to see what’s on offer before you claim anything.
 
-[Download for Chrome](https://github.com/MIMOMODE/Fel-Good/releases/latest/download/Fel-Good-chrome.zip) · [Download for Firefox](https://github.com/MIMOMODE/Fel-Good/releases/latest/download/Fel-Good-firefox.zip) · [Guide en français](docs/fr.md) · [Release notes](https://github.com/MIMOMODE/Fel-Good/releases/latest)
+[Download for Chrome](https://github.com/MIMOMODE/Fel-Good/releases/latest/download/Fel-Good-chrome.zip) · [Download for Firefox](https://github.com/MIMOMODE/Fel-Good/releases/latest/download/Fel-Good-firefox.zip) · [Guide en français](docs/fr.md) · [الدليل بالعربية](docs/ar.md) · [Release notes](https://github.com/MIMOMODE/Fel-Good/releases/latest)
 
 ![Fel Good showing the next check, six store controls and the Claim now button](docs/screenshots/collect.png)
 
@@ -15,7 +15,7 @@ Fel Good is a browser extension that checks Steam, Epic Games and GOG for games 
 3. Click **Load unpacked** and select the folder that contains `manifest.json`. If you see just one more folder, open it first.
 4. Open Chrome’s Extensions menu and pin Fel Good. Click the gift icon to open it.
 
-The interface starts in French. Click the sliders next to the theme button, then choose **English** from the language menu. The change takes effect immediately.
+The interface starts in French. Click the sliders next to the theme button, then choose **English** from the language menu. The change takes effect immediately. Choose **العربية** for Arabic, including right-to-left controls, dates and the in-app guide.
 
 <details>
 <summary>Where to find Load unpacked</summary>
@@ -36,9 +36,11 @@ Use the browser ZIP under **Assets** on the [release page](https://github.com/MI
 
 ## Your first check
 
-**Auto-claim starts enabled.** Fel Good reads the catalog when you install it and schedules the first automatic claim for 30 minutes later. If you only want to browse, click **Auto-claim** in the banner to pause it. You can still refresh Radar or use **Claim now**.
+**Auto-claim starts enabled.** Fel Good reads the catalog when you install it and schedules the first automatic claim for 30 minutes later. If you only want to browse, click **Auto-claim** in the banner to pause it. You can still refresh Radar and claim individual offers while the schedule is paused.
 
 Sign in to the stores you want in the same browser profile. The switches in **Collect** control which stores take part. Turning a store off keeps your filters for next time. Optional stores ask for permission when you enable them.
+
+Use **Claim now** on a store card to collect only that store’s eligible offers. For one game or DLC, open **Radar** and click **Claim now** next to its title. Fel Good checks the offer again before claiming. Microsoft handles Windows codes from Prime Gaming. Individual claims leave the wheels and your schedule alone. **Claim all** runs all enabled stores and wheels.
 
 A typical setup is to leave Epic Games and GOG on, set Steam’s minimum rating to 70%, and check every six hours. For a single daily check, choose the daily schedule, pick a local time and turn off **On browser start**. The browser needs to be running.
 
@@ -79,7 +81,7 @@ The same country applies to weekly giveaways, limited-time discounts and mobile 
 
 ## Daily wheels
 
-**Collect** lists games first, then **Wheels**. **Claim now** and scheduled collections check both sections. **History** keeps the wheel log separate from the game count. An “IndieGala ok” entry in the game diagnostics describes the store check only.
+**Collect** lists games first, then **Wheels**. **Claim all** and scheduled collections check both sections. **History** keeps the wheel log separate from the game count. An “IndieGala ok” entry in the game diagnostics describes the store check only.
 
 **IndieGala.** Enable the store and its wheel in Collect. Fel Good reads the result even if the animation pauses in a minimized window. It saves a prize only when IndieGala supplies a new prize label and a second visit shows the spin is gone. **Check & spin** runs the wheel by itself and uses your existing Steam key preferences.
 
@@ -89,7 +91,9 @@ If you see a pending result, click **Refresh**. A missing label can trigger one 
 
 Once you enable Allkeyshop, Fel Good uses your signed-in session on the [rewards page](https://www.allkeyshop.com/blog/reward-program/). It attempts one spin per local calendar day, even when the wheel shows only “Spin”. It skips explicit charges. An unlabelled spin might still cost points, especially if you played elsewhere.
 
-Fel Good saves the attempt in your browser profile before clicking. Restarting the browser or receiving no result won’t trigger a second attempt that day. A signed-out or locked wheel leaves the attempt available for the next collection. A recorded spin does not confirm a prize.
+Fel Good saves the attempt in your browser profile before clicking. Restarting the browser or receiving no result won’t trigger a second attempt that day. A signed-out or locked wheel leaves the attempt available for the next collection. Use **Check & spin** on the Allkeyshop card to run that wheel alone. It shares the same daily limit.
+
+When the wheel stops, Fel Good shows the selected prize in Collect and keeps the last seven spins in **History → Wheels**. An unclear result stays marked as unknown. Only Allkeyshop can confirm delivery to your account.
 
 <details>
 <summary>See the Wheels panel with an example prize</summary>

@@ -29,6 +29,12 @@ const optional={
   ]
 };
 const stores=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft'];
+// A selection identifies an offer, never a URL to navigate to. The worker
+// resolves it against a fresh listing from the requested shop.
+function claimKey(g){
+ if(!['string','number'].includes(typeof g?.key)||!String(g.key).trim())return null;
+ return JSON.stringify([String(g.key),g.mobile||'',!!g.bundle,g.kind||'',!!g.dlc]);
+}
 const defaults={
  enabled:stores.slice(0,3),hours:6,autoClaim:true,dailyHour:null,checkOnStartup:true,
  steamMinimum:null,steamDlc:false,epicCountry:null,epicSalesOn:true,android:false,ios:false,wheel:false,aksSpin:false,steamKeys:false,

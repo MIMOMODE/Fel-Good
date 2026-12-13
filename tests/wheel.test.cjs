@@ -160,16 +160,16 @@ function aksFixture(){
  const f=fixture(),{ctx,db}=f;
  const data={price:'',state:'idle',events:[],overlay:false,observe:true};
  const classes={contains:()=>false};
- const attrs=new Set();
+ const attrs=new Map();
  const canvas={closest:()=>null,getClientRects:()=>[1],getBoundingClientRect:()=>({left:0,top:0,width:400,height:400}),
-  hasAttribute:k=>attrs.has(k),setAttribute:k=>attrs.add(k),
+  hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),
   dispatchEvent:e=>{
    data.events.push(e.type);
    assert.equal(e.clientX,200);assert.equal(e.clientY,200);
    if(e.type==='click'){
     if(data.state==='idle'){data.state='lockedForSpinning';data.between?.()}
     else if(data.state==='lockedForSpinning'){
-     data.state='spinning';if(data.observe)data.ended();
+     data.state='spinning';if(data.observe){data.ended();data.after?.()}
     }
    }
   }};
@@ -261,4 +261,90 @@ test('reconnecting later on the same day can use the first available spin',async
  ctx.window.isLoggedIn=true;await ctx.checkAllkeyshop();
  assert.equal(db.aksCheck.status,'observed');assert.equal(db.aksHistory.length,1);
  assert.deepEqual(data.events,['mousemove','click','click']);
+});
+function prizeFixture(index){
+ const f=aksFixture(),{ctx,data}=f;
+ const step=Math.PI/4;
+ const renderer=ctx.window.wheel.context.renderer;
+ renderer.slices=['Console','5 000 Allkeyshop Points','10€ Gamesplanet Gift cards','10 000 Allkeyshop Points',
+  '10€ HRKGame','15 000 Allkeyshop Points','10€ Kinguin','5 000 Allkeyshop Points'].map((name,i)=>({
+   angle:step,centerAngle:(i>=4?i-8:i)*step,game:{name}
+  }));
+ renderer.angle=-(index+0.28)*step;
+ renderer.spinner={isSpinning:false,targetAngle:-renderer.angle};
+ data.after=()=>{ctx.window.wheelConfig.enableControls=false};
+ return {...f,renderer};
+}
+
+test('Allkeyshop identifies every sector including wraparound and a lock immediately after the draw',async()=>{
+ for(let i=0;i<8;i++){
+  const {ctx,db,data,renderer}=prizeFixture(i);
+  await ctx.automaticCheck();
+  const name=renderer.slices[i].game.name;
+  assert.equal(db.aksCheck.status,'observed');
+  assert.equal(db.aksPrizes[0].label,name);
+  assert.equal(db.aksPrizes[0].time,db.aksHistory[0]);
+  assert.equal(ctx.wheelEntries(db)[0].label,name);
+  await ctx.checkAllkeyshop();assert.equal(data.events.length,3);
+ }
+});
+
+test('a stale angle, moving wheel, ambiguous stop or unsafe name never becomes a prize',async()=>{
+ for(const invalid of ['angle','ongoing','boundary','duplicate','missing','url','code','email','html']){
+  const {ctx,db,renderer:r}=prizeFixture(1);
+  if(invalid==='angle')r.angle=0;
+  if(invalid==='ongoing')r.spinner.isSpinning=true;
+  if(invalid==='boundary'){r.angle=-Math.PI/8;r.spinner.targetAngle=-r.angle}
+  if(invalid==='duplicate')r.slices[3]=r.slices[1];
+  if(invalid==='missing')r.slices[1].game=null;
+  const label=({url:'https://example.org/prize',code:'ABCDE-FGHIJ-12345',email:'user@example.org',html:'<b>bad</b>'})[invalid];
+  if(label)r.slices[1].game.name=label;
+  await ctx.checkAllkeyshop();
+  assert.equal(db.aksHistory.length,1);assert.equal(db.aksPrizes.length,0,invalid);
+  assert.equal(ctx.wheelEntries(db)[0].label,ctx.t('aksObserved'));
+ }
+});
+
+test('a minimized wheel can load late and process its own input and animation without a second draw',async()=>{
+ const {ctx,db,data,renderer}=prizeFixture(5);
+ const canvas=ctx.window.wheel.context.canvas;
+ let time=1500,centered=false;
+ canvas.scrollIntoView=()=>{centered=true};
+ ctx.document.elementFromPoint=()=>centered?canvas:null;
+ ctx.document.hidden=true;
+ ctx.performance={now:()=>time};
+ ctx.window.RenderUtility={time:0,setTime(t){this.time=t}};
+ renderer.input.event.isCoreHovered=false;
+ data.observe=false;data.state='loading';
+ ctx.sleep=async ms=>{time+=ms;if(data.state==='loading')data.state='idle'};
+ ctx.window.wheel.context.render=()=>{
+  if(data.events.includes('mousemove'))renderer.input.event.isCoreHovered=true;
+  if(data.state==='spinning'&&time>15000)data.ended();
+ };
+ await ctx.checkAllkeyshop();
+ assert.equal(db.aksPrizes[0].label,'15 000 Allkeyshop Points');
+ assert.deepEqual(data.events,['mousemove','click','click']);
+});
+
+test('the Allkeyshop button is panel-only and never triggers game or IndieGala claims',async()=>{
+ const {db,ctx,store,flush}=fixture();
+ db.aksSpin=true;
+ const send=url=>new Promise(reply=>ctx.chrome.runtime.onMessage.fire('aks-wheel',{url},reply));
+ assert.equal(await send('https://example.org/'),false);
+ assert(await send(ctx.chrome.runtime.getURL('src/popup/panel.html#home')));
+ await flush();
+ assert.equal(store.aksChecks,1);
+ assert.equal(store.scans+store.clicks+store.sources,0);
+ assert.equal(db.lastCheck,1000);
+});
+test('manually observed names stay bound to their own timestamp and fall out with the oldest spin',async()=>{
+ const {db,ctx}=fixture();db.aksSpin=true;
+ const url='https://www.allkeyshop.com/blog/reward-program/';
+ db.aksHistory=Array.from({length:7},(_,i)=>Date.now()-(i+1)*86400000);
+ db.aksPrizes=[{time:db.aksHistory[6],label:'Expired prize'}];
+ assert(await ctx.markObservedSpin({url,frameId:0,tab:{id:1,url}},'10€ Kinguin'));
+ assert.equal(db.aksHistory.length,7);
+ assert.equal(db.aksPrizes.length,1);
+ assert.equal(ctx.wheelEntries(db)[0].label,'10€ Kinguin');
+ assert.equal(ctx.wheelEntries(db)[1].label,ctx.t('aksObserved'));
 });

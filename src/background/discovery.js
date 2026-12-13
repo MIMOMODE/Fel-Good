@@ -73,7 +73,7 @@ async function readSmall(url,init={},xml=false){
  text+=decoder.decode();
  return xml?text:JSON.parse(text);
 }
-async function sources(enabled,force=false){
+async function sources(enabled,force=false,save=true){
  const {discovery,extraFeeds=true,loot=false}=await local.get({discovery:null,extraFeeds:true,loot:false});
  if(!extraFeeds||!enabled.some(s=>['Steam','Epic Games','GOG'].includes(s)))return [];
  const key='regions-v1|'+enabled.join('|')+loot;
@@ -89,7 +89,7 @@ async function sources(enabled,force=false){
  const games=combine(answers.flatMap(r=>r.status==='fulfilled'?r.value:[]).filter(g=>enabled.includes(g.shop))).slice(0,40);
  const failed=jobs.filter((_,i)=>answers[i].status==='rejected').map(j=>j[0]);
  if(interrupted())return [];
- await local.set({discovery:{time:Date.now(),key,games,failed}});
+ if(save)await local.set({discovery:{time:Date.now(),key,games,failed}});
  return games;
 }
 function isSteamDlc(title){
