@@ -23,6 +23,29 @@ async function diskBytes(root,name){
   throw error;
  }
 }
+// An unpacked extension can change on disk while getManifest() still reports
+// the version in memory. Read the extension's own resources without a picker.
+async function loadedBytes(name){
+ requireRelease(allowedFile(name));
+ try{
+  const response=await fetch(chrome.runtime.getURL(name),{cache:'no-store',signal:AbortSignal.timeout(4000)});
+  if(!response.ok)return null;
+  const data=new Uint8Array(await response.arrayBuffer());
+  return data.length<=zipLimit?data:null;
+ }catch{return null}
+}
+async function matchesPackage(files,read){
+ for(const [name,target] of files){
+  const bytes=await read(name);
+  if(!bytes||!matchesRelease(name,bytes,target))return false;
+ }
+ return true;
+}
+async function authorizedFolder(){
+ const root=await updateFolder();
+ requireRelease(root?.kind==='directory'&&await root.queryPermission({mode:'readwrite'})==='granted','select');
+ return root;
+}
 async function writeFile(handle,bytes){
  const stream=await handle.createWritable();
  try{
@@ -97,13 +120,28 @@ async function installRelease(expected){
  const manifest=chrome.runtime.getManifest();
  requireRelease(manifest.background?.service_worker&&!manifest.update_url,'manual');
  requireRelease(await chrome.permissions.contains(updateAccess),'access');
- const root=await updateFolder();
- requireRelease(root?.kind==='directory'&&await root.queryPermission({mode:'readwrite'})==='granted','folder');
+ // A version match is only a hint. Reload without writing only after every
+ // file matches the authenticated target, including the manifest and icons.
+ let staged=false;
+ try{
+  const bytes=await loadedBytes('manifest.json');
+  staged=!!bytes&&JSON.parse(strictText(bytes)).version===expected;
+ }catch{/* Use the selected folder if Chrome cannot serve its manifest. */}
+ let root=staged?null:await authorizedFolder();
  const latest=await findUpdate(manifest);
  requireRelease(latest.status==='available'&&latest.version===expected,'changed');
- const [before,after]=await Promise.all([downloadPackage(manifest.version,manifest),downloadPackage(latest.version,manifest,latest.release)]);
+ const after=await downloadPackage(latest.version,manifest,latest.release);
+ if(staged&&await matchesPackage(after,loadedBytes))return latest.version;
+ root??=await authorizedFolder();
  const installed=await diskBytes(root,'manifest.json');
- requireRelease(installed&&matchesRelease('manifest.json',installed,before.get('manifest.json')),'folder');
+ requireRelease(installed,'folder');
+ if(matchesRelease('manifest.json',installed,after.get('manifest.json'))){
+  // The picker can also point at a second copy with the very same files.
+  await verifyLoadedFolder(root);
+  requireRelease(await matchesPackage(after,name=>diskBytes(root,name)),'modified');
+  return latest.version;
+ }
+ const before=await downloadPackage(manifest.version,manifest);
  const plan=await prepareFiles(root,before,after);
  await verifyLoadedFolder(root);
  await applyFiles(root,plan);
@@ -115,7 +153,7 @@ async function runInstaller(version,reply){
   installed=await installRelease(version);
  }catch(error){
   installing=false;
-  const allowed=['manual','access','folder','changed','modified','write','repair','invalid'];
+  const allowed=['manual','access','select','folder','changed','modified','write','repair','invalid'];
   return reply({status:allowed.includes(error.message)?error.message:'error'});
  }
  // Closing the setup tab during a write must not cancel the reload.

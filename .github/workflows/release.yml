@@ -30,8 +30,43 @@ jobs:
           done
           sha256sum Fel-Good-*.zip > SHA256SUMS.txt
       - name: Publish GitHub release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Fel-Good-chrome.zip Fel-Good-firefox.zip SHA256SUMS.txt \
-            --verify-tag --latest --title "Fel Good ${GITHUB_REF_NAME#v}" --notes-file docs/release.md
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          files=(Fel-Good-chrome.zip Fel-Good-firefox.zip SHA256SUMS.txt)
+          replacement=$(git log -1 --format='%(trailers:key=Replace-Release,valueonly)')
+          if [[ -z "$replacement" ]]; then
+            gh release create "$tag" "${files[@]}" --verify-tag --latest \
+              --title "Fel Good ${tag#v}" --notes-file docs/release.md
+            exit 0
+          fi
+
+          # Only an explicit release ID on the tagged commit permits a refresh.
+          api="repos/$GITHUB_REPOSITORY/releases"
+          [[ "$replacement" =~ ^[0-9]+$ ]]
+          gh api "$api/latest" | jq -e --arg tag "$tag" --arg id "$replacement" \
+            '.tag_name == $tag and (.id|tostring) == $id and (.immutable != true)'
+          prefix="staged-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          for file in "${files[@]}"; do cp "$file" "$prefix-$file"; done
+          gh release upload "$tag" "$prefix"-*
+          assets=$(gh api "$api/$replacement" --jq '.assets')
+          declare -A old new
+          for file in "${files[@]}"; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            old[$file]=$(jq -er --arg f "$file" '.[]|select(.name==$f)|.id' <<< "$assets")
+            new[$file]=$(jq -er --arg f "$prefix-$file" --arg d "$digest" \
+              '.[]|select(.name==$f and .digest==$d and .state=="uploaded")|.id' <<< "$assets")
+          done
+          rename_asset() { gh api --silent -X PATCH "$api/assets/$1" -f name="$2"; }
+          for file in "${files[@]}"; do
+            rename_asset "${old[$file]}" "$prefix-original-$file"
+            if ! rename_asset "${new[$file]}" "$file"; then
+              rename_asset "${old[$file]}" "$file"
+              exit 1
+            fi
+          done
+          gh release edit "$tag" --notes-file docs/release.md
+          for id in "${old[@]}"; do gh api --silent -X DELETE "$api/assets/$id"; done

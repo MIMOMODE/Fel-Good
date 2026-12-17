@@ -27,9 +27,7 @@ async function authorize(){
  if(ok)return prepare();
  show('installAccess','installAllow',authorize);
 }
-async function prepare(){
- if(working)return;
- if(!await chrome.permissions.contains(updateAccess))return show('installAccess','installAllow',authorize);
+async function askForFolder(wrong){
  const folder=await updateFolder();
  if(!folder)return show('installFolder','installChoose',selectFolder);
  const options={mode:'readwrite'};
@@ -38,7 +36,11 @@ async function prepare(){
   if(await folder.requestPermission(options)==='granted')return prepare();
   show('installFolder','installChoose',selectFolder);
  });
- if(permission!=='granted')return show('installFolder','installChoose',selectFolder);
+ show(wrong&&permission==='granted'?'installWrong':'installFolder','installChoose',selectFolder);
+}
+async function prepare(){
+ if(working)return;
+ if(!await chrome.permissions.contains(updateAccess))return show('installAccess','installAllow',authorize);
  working=true;
  show('installRunning');
  try{
@@ -48,7 +50,8 @@ async function prepare(){
     show('installed');
     setTimeout(()=>window.close(),600);
     return;
-   case 'folder':return show('installWrong','installChoose',selectFolder);
+   case 'select':return await askForFolder(false);
+   case 'folder':return await askForFolder(true);
    case 'access':return show('installAccess','installAllow',authorize);
    case 'busy':return show('claimNowButtonBusy','healthRetry',prepare);
    case 'modified':return show('installModified','installChoose',selectFolder);

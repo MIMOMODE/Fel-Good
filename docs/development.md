@@ -43,10 +43,16 @@ The [release workflow](../.github/workflows/release.yml) checks the tag against 
 
 Download the published archives and check the hashes. Each ZIP must contain `manifest.json` at the top level. Verify that the Update button reports the current version. In Firefox, verify that a newer version still links to the manual download.
 
+Normally, publish a new version. For an explicitly requested correction to the same latest release, back up its assets first and include a `Replace-Release` trailer with its numeric GitHub release ID on the tagged commit. The workflow checks the release ID and tag and verifies all three replacement digests before swapping the files. A same-version correction requires a manual download for users who already installed the original ZIP.
+
 ## Testing Chrome updates
 
 Use a separate unpacked copy of an official Chrome release and keep Developer mode enabled. Click **Update**, grant access to the two GitHub origins and select the loaded folder. After the reload, check the version on the extension card and confirm an existing preference survived. Try again with a second copy of the same release to check that selecting the wrong folder stops the update.
 
 The installation tab handles browser prompts. The worker verifies the GitHub asset IDs, version, paths, SHA-256 digests and required permissions before writing. It fetches the current ZIP as a baseline for local edits. Keep previous assets available. A short-lived text file read through the extension URL confirms which copy Chrome loaded.
+
+To test a checkout updated outside Chrome, leave the old version loaded and replace the files in the same folder. With the fixed updater running, check for updates. When all extension resources match the newer verified ZIP, the worker reloads without requesting a directory or writing files. A version number alone is insufficient.
+
+The revised Chrome 1.2.4 package changes only `src/background/install-release.js` and `src/popup/install.js` from the first build at `3a9dd6b`. The old installer checks its files against the ZIP published under its tag. To keep the next automatic upgrade compatible with both builds, move those two scripts to fresh paths and update their imports in the next release. Check both baselines before tagging. This avoids asking the old installer to replace files it sees as locally edited.
 
 The worker writes changed files only, reads them back and commits the manifest last. It attempts to undo completed writes on an error. A browser crash or power loss can interrupt this process. Re-extract the official package if recovery fails. Development files and obsolete files outside the new package stay untouched. Use Git to keep a development checkout in sync with the repository.

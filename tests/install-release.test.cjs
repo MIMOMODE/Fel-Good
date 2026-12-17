@@ -68,7 +68,12 @@ async function fixture(){
  c.updateFolder=async()=>d.root;
  c.fetch=async (url,options)=>{
   f.requests.push(url);
-  if(url.startsWith('chrome-extension://test/'))return new Response(f.wrongFolder?'':d.data.get(url.split('/').pop()));
+  if(url.startsWith('chrome-extension://test/')){
+   const path=new URL(url).pathname.slice(1);
+   assert.equal(options.cache,'no-store');
+   const data=f.loaded??(f.wrongFolder?old.content:d.data);
+   return data.has(path)?new Response(data.get(path)):new Response(null,{status:404});
+  }
   assert.equal(options.credentials,'omit');assert.equal(options.referrerPolicy,'no-referrer');
   assert(url.startsWith('https://api.github.com/repos/MIMOMODE/Fel-Good/releases/'));
   const pkg=url.endsWith('v1.2')||url.endsWith('/120')?old:next;
@@ -98,6 +103,85 @@ test('authenticated update writes changed files, preserves unrelated files, comm
  assert.equal(await f.run(),'installed');assert.equal(f.closed,1);
  assert.equal(f.d.writes.at(-1),'manifest.json');assert(!f.d.writes.includes('assets/icone.png'));
  assert.deepEqual(f.d.data,new Map([...f.next.content,['mine.txt',bytes('keep')]]));
+});
+test('a verified newer unpacked tree only reloads, without folder access or any writes',async()=>{
+ const f=await fixture();
+ f.loaded=new Map(f.next.content);
+ f.loaded.set('docs/note.md',bytes('developer checkout'));
+ f.c.updateFolder=async()=>{throw Error('must not request a directory')};
+ assert.equal(await f.run(),'installed');
+ assert.equal(f.closed,1);assert.deepEqual(f.d.writes,[]);
+ assert.deepEqual(f.d.data,f.old.content);
+ for(const path of f.next.content.keys())assert(f.requests.includes('chrome-extension://test/'+path));
+ assert.equal(f.requests.filter(url=>url.includes('/assets/121')).length,1);
+ assert.equal(f.requests.filter(url=>url.includes('/tags/')).length,0);
+});
+test('an already updated selected folder needs a matching probe when Chrome serves an older manifest',async()=>{
+ for(const wrong of [false,true]){
+  const f=await fixture();
+  for(const [name,data] of f.next.content)f.d.data.set(name,data);
+  const get=f.c.fetch;
+  f.c.fetch=(url,options)=>url.endsWith('/manifest.json')?new Response(f.old.content.get('manifest.json')):get(url,options);
+  f.wrongFolder=wrong;
+  assert.equal(await f.run(),wrong?'folder':'installed');
+  assert.equal(f.closed,wrong?0:1);
+  assert.equal(f.d.writes.length,1);assert.match(f.d.writes[0],/^fel-good-.*\.txt$/);
+  assert.deepEqual(f.d.data,f.next.content);
+ }
+});
+test('a newer version label alone cannot authorize a reload, overwrite local edits or bypass the ZIP digest',async()=>{
+ for(const scenario of ['partial','modified','missing','icon','digest','changed','permission']){
+  const f=await fixture();
+  for(const [name,data] of f.next.content)f.d.data.set(name,data);
+  if(scenario==='partial')f.d.data.set('src/background/worker.js',f.old.content.get('src/background/worker.js'));
+  if(scenario==='modified')f.d.data.set('src/popup/panel.html',bytes('local edits'));
+  if(scenario==='missing')f.d.data.delete('src/popup/panel.html');
+  if(scenario==='icon')f.d.data.set('assets/icone.png',new Uint8Array([0,2,9]));
+  if(scenario==='digest')f.next.archive[4]^=1;
+  if(scenario==='permission')f.c.chrome.permissions.contains=async()=>false;
+  const prior=new Map(f.d.data);
+  const status=await f.run(scenario==='changed'?'1.3':'1.2.1');
+  assert.equal(status,({digest:'invalid',changed:'changed',permission:'access'})[scenario]||'modified',scenario);
+  assert.equal(f.closed,0);assert.deepEqual(f.d.data,prior);
+  assert(f.d.writes.every(path=>/^fel-good-.*\.txt$/.test(path)));
+ }
+});
+test('a normal update requests the folder only when needed and waits for a valid grant',async()=>{
+ const f=await fixture();
+ f.c.updateFolder=async()=>null;
+ assert.equal(await f.run(),'select');
+ f.d.root.queryPermission=async()=> 'prompt';
+ f.c.updateFolder=async()=>f.d.root;
+ assert.equal(await f.run(),'select');
+ assert.equal(f.closed,0);assert.deepEqual(f.d.writes,[]);
+ assert(!f.requests.some(url=>url.startsWith('https:')));
+ f.d.root.queryPermission=async()=> 'granted';
+ assert.equal(await f.run(),'installed');assert.equal(f.closed,1);
+});
+test('setup skips the picker for a verified staged update and distinguishes a missing grant from a wrong folder',async()=>{
+ const ui=source('install');
+ for(const status of ['installed','select','folder','modified']){
+  const nodes={message:{dataset:{},setAttribute(){}},'next-step':{}};
+  let reads=0,closed=0,answer=status;
+  const c=vm.createContext({
+   document:{getElementById:id=>nodes[id]},window:{close(){closed++}},setTimeout:f=>f(),t:k=>k,
+   chrome:{permissions:{contains:async()=>true},runtime:{sendMessage:async()=>({status:answer})}},
+   updateFolder:async()=>{
+    reads++;
+    return {queryPermission:async()=>status==='select'?'prompt':'granted',
+     requestPermission:async()=>{answer='installed';return 'granted'}};
+   },updateAccess:{}
+  });
+  vm.runInContext(ui.slice(0,ui.indexOf('async function openInstaller'))+"\nrequest={version:'1.2.1'}",c);
+  await c.prepare();
+  assert.equal(nodes.message.dataset.state,{installed:'installed',select:'installFolder',folder:'installWrong',modified:'installModified'}[status]);
+  assert.equal(reads,['select','folder'].includes(status)?1:0);
+  assert.equal(closed,status==='installed'?1:0);
+  if(status==='select'){
+   assert.equal(nodes['next-step'].textContent,'installAllow');
+   await nodes['next-step'].onclick();assert.equal(nodes.message.dataset.state,'installed');assert.equal(closed,1);
+  }
+ }
 });
 test('wrong directory, modified code, denied access, stale release and new required permissions cannot install',async()=>{
  for(const scenario of ['folder','modified','access','changed','manual']){

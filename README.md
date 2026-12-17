@@ -112,6 +112,8 @@ When the wheel stops, Fel Good shows the selected prize in Collect and keeps the
 
 ## Updates and privacy
 
+**Chrome still shows the previous version after you replaced the files?** Open `chrome://extensions` and click **Reload** on the Fel Good card. Keep the same folder and browser profile. The [revised 1.2.4 release](https://github.com/MIMOMODE/Fel-Good/releases/tag/v1.2.4) includes the updater fix. If you already installed the first 1.2.4 ZIP, extract the revised ZIP over the same folder and reload once. Back up any local edits first.
+
 **Coming from 1.2.1 or earlier?** Extract the Chrome ZIP over your existing Fel Good folder and click **Reload** on its card in `chrome://extensions` once. Leave Developer mode on. Keeping the same folder and profile preserves your settings and history.
 
 From 1.2.2 onward, click **Update** at the bottom of Collect. If Chrome finds a newer stable version, Fel Good downloads the release, checks the ZIP against GitHub’s SHA-256 digest, replaces the changed files and reloads itself. Nothing is installed when you’re up to date.

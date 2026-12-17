@@ -1,5 +1,13 @@
 ## Fel Good 1.2.4
 
+### Chrome updater fix
+
+The Chrome ZIP was refreshed under the same version number. If your folder already has the corrected files and Chrome still shows 1.2.3, open `chrome://extensions` and click **Reload** on the Fel Good card once. Keep the same folder and profile.
+
+If you installed the first 1.2.4 ZIP, **Update** will report that you are current. To get the fix, back up any local edits, extract the revised Chrome ZIP over your existing installation and reload Fel Good once. Firefox is unchanged.
+
+For future updates, Fel Good can now verify a newer release already on disk and reload it without asking you to choose the folder again. The installer still checks the selected folder and protects local edits before writing files.
+
 ### Steam
 
 - Steam can list a discounted base game in a search for free games when a DLC is free. Fel Good now checks the price before trying to claim the game. A confirmed paid listing no longer triggers a warning.
