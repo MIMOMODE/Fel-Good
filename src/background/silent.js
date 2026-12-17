@@ -49,23 +49,33 @@ async function silentGog(){
  try{return await status()===true?'claimed':'blocked'}catch{return 'blocked'}
 }
 const steamOrigin='https://store.steampowered.com';
-async function steamOwnedApps(){
- const response=await storeFetch(steamOrigin+'/dynamicstore/userdata/');
- return parseSteamOwnedApps(await response.json());
-}
-// The public endpoint also returns an empty list when signed out.
+// Steam returns [] for guests and empty accounts. The store header can
+// also refresh a session, so repeat an empty read before trusting it.
 async function steamLibrary(){
  try{
-  const apps=await steamOwnedApps();
+  const apps=await steamOwnedApps(scanTimeout(10000));
   if(!apps||apps.size)return apps;
-  const signedIn=await publicHeaderSession('Steam',scanTimeout(5500));
-  return signedIn===true?apps:signedIn;
+  const signedIn=await publicHeaderSession('Steam',scanTimeout(5500)).catch(()=>null);
+  const fresh=await steamOwnedApps(scanTimeout(10000));
+  if(!fresh||fresh.size||signedIn===true)return fresh;
+  return signedIn;
  }catch{return null}
 }
 async function steamDetails(key){
  if(!/^[1-9]\d{0,9}$/.test(key))return null;
  const data=await (await storeFetch(steamOrigin+'/api/appdetails?appids='+key+'&filters=basic,packages,price_overview&l=english')).json();
- return data[key]?.data;
+ return data[key]?.success===false?null:data[key]?.data;
+}
+// The free search can include a discounted base game alongside a free DLC.
+// A free promotional license may also coexist with a paid edition.
+function steamPaidOffer(app,game){
+ if(!app||String(app.steam_appid)!==game.key||app.type!==(game.dlc?'dlc':'game'))return false;
+ const price=app.price_overview;
+ const groups=app.package_groups??[];
+ return Number.isSafeInteger(price?.final)&&price.final>0&&Number.isInteger(price.discount_percent)&&
+  price.discount_percent>=0&&price.discount_percent<100&&app.is_free!==true&&
+  Array.isArray(groups)&&groups.every(group=>Array.isArray(group?.subs)&&
+   group.subs.every(sub=>sub?.price_in_cents_with_discount>0));
 }
 function steamBaseId(app,key){
  const id=String(app?.fullgame?.appid);
@@ -98,7 +108,7 @@ async function silentSteam(game,library){
  if(!library)return library===false?'login':'blocked';
  if(library.has(Number(key)))return 'owned';
  const origin=steamOrigin;
- const app=await steamDetails(key).catch(()=>null);
+ const app=Object.hasOwn(game,'steamInfo')?game.steamInfo:await steamDetails(key).catch(()=>null);
  if(dlc){
   const base=steamBaseId(app,key);
   if(!base)return 'blocked';
@@ -109,8 +119,12 @@ async function silentSteam(game,library){
  }
  const pkg=steamPackage(app,key,dlc);
  if(!pkg)return dlc?'blocked':'fallback';
- const html=await (await storeFetch(origin+'/app/'+key+'/?l=english')).text();
- const signedIn=headerSessionFromText('Steam',html);
+ let html,signedIn;
+ for(let attempt=0;attempt<2;attempt++){
+  html=await (await storeFetch(origin+'/app/'+key+'/?l=english')).text();
+  signedIn=headerSessionFromText('Steam',html);
+  if(signedIn!==false||attempt===1||!await eligible('Steam',game))break;
+ }
  if(!signedIn)return signedIn===false?'login':'blocked';
  const field=html.match(/<input\b[^>]*\bname=["']sessionid["'][^>]*>/i)?.[0];
  const sessionid=field?.match(/\bvalue=["']([a-z0-9]+)["']/i)?.[1]||html.match(/\bg_sessionID\s*=\s*["']([a-z0-9]+)["']/i)?.[1];
@@ -123,13 +137,15 @@ async function silentSteam(game,library){
    body:new URLSearchParams({sessionid,ajax:'true'}),signal:AbortSignal.timeout(10000)
   });
   if(result.status===401)return 'login';
-  if(!result.ok)return 'blocked';
+  if(!result.ok)return 'steamRejected';
   for(const delay of [500,1800,3500]){
    await sleep(delay);
-   if((await steamOwnedApps())?.has(Number(key)))return 'claimed';
+   if(interrupted())break;
+   const owned=await steamOwnedApps(scanTimeout(10000)).catch(()=>null);
+   if(owned?.has(Number(key)))return 'claimed';
   }
  }catch{}
- return 'blocked';
+ return 'steamConfirmation';
 }
 async function directClaim(shop,game,library){
  try{

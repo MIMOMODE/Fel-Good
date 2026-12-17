@@ -29,6 +29,7 @@ const optional={
   ]
 };
 const stores=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft'];
+const steamIssueCodes=['steamOffer','steamSessionMismatch','steamRejected','steamConfirmation','steamTab'];
 // A selection identifies an offer, never a URL to navigate to. The worker
 // resolves it against a fresh listing from the requested shop.
 function claimKey(g){
@@ -94,6 +95,7 @@ const redeemURL='https://account.microsoft.com/billing/redeem';
 
 // Also injected on its own by the popup. Only return the session state.
 function readSteamLoginState(doc=document){
+ if(doc.readyState==='loading')return null;
  const header=doc.querySelector('#global_actions');
  if(doc.querySelector('#account_pulldown')||header?.querySelector('.user_avatar, a[href*="/account/"]'))return true;
  if(header?.querySelector('a[href*="/login"]'))return false;
@@ -114,10 +116,12 @@ function headerSessionFromText(shop,html){
   if(shop==='Steam'){
    if(attrs.id==='account_pulldown')return true;
    if(attrs.id==='global_actions')header=true;
+   if(header&&classes.includes('user_avatar'))return true;
    if(header&&/^<a\b/i.test(tag)){
+    if(/^(?:https:\/\/store\.steampowered\.com)?\/account\//i.test(attrs.href))return true;
     if(/^(?:https:\/\/store\.steampowered\.com)?\/login(?:[/?#]|$)/i.test(attrs.href))login=true;
    }
-   if(header&&attrs.id==='global_header_menu')break;
+   if(header&&['global_header_menu','language_pulldown','responsive_page_template_content'].includes(attrs.id))break;
   }else if(shop==='IndieGala'){
    if(classes.includes('header-top-user'))user=true;
    if(classes.includes('header-top-notlogged'))return false;
@@ -144,10 +148,31 @@ async function publicHeaderSession(shop,signal=AbortSignal.timeout(5500)){
    const {done,value}=await reader.read();
    if(done)break;
    html+=decoder.decode(value,{stream:true});
-   if(html.includes('id="global_actions"')&&(html.includes('id="language_pulldown"')||html.includes('id="account_pulldown"')))break;
+   if(html.includes('id="account_pulldown"')||html.includes('id="global_actions"')&&html.includes('id="language_pulldown"'))break;
   }
  }finally{void reader.cancel().catch(()=>{})}
  return headerSessionFromText(shop,html);
+}
+
+function parseSteamOwnedApps(data){
+ const owned=data?.rgOwnedApps;
+ if(!Array.isArray(owned)||!owned.every(id=>Number.isSafeInteger(id)&&id>0))return null;
+ return new Set(owned);
+}
+async function steamOwnedApps(signal){
+ const response=await fetch('https://store.steampowered.com/dynamicstore/userdata/',{
+  credentials:'include',cache:'no-store',redirect:'error',signal
+ });
+ return response.ok?parseSteamOwnedApps(await response.json()):null;
+}
+// A tab can still show the guest header from before sign-in. A freshly
+// fetched guest header alone is also inconclusive. Never store library IDs.
+async function checkSteamSession(signal=AbortSignal.timeout(7500)){
+ const header=await publicHeaderSession('Steam',signal).catch(()=>null);
+ if(header===true)return true;
+ const apps=await steamOwnedApps(signal).catch(()=>null);
+ if(apps?.size)return true;
+ return apps&&header===false?false:null;
 }
 
 const sessionKey=shop=>shop==='Steam'?'steamSession':'session:'+shop;

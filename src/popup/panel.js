@@ -381,7 +381,8 @@ async function refreshSessions(requested=shops){
     if(tab)answer=await probeTab(shop,tab).catch(()=>null);
    }
    if(answer===null&&!tabs.some(t=>storeOf(t.url)===shop)&&snapshot[sessionKey(shop)]?.connected&&started-snapshot[sessionKey(shop)].time<60000)return;
-   if(answer===null)answer=await publicHeaderSession(shop);
+   if(shop==='Steam'&&answer!==true)answer=await checkSteamSession();
+   else if(answer===null)answer=await publicHeaderSession(shop);
    if(epoch===sessionEpoch)await recordSession(shop,answer,started);
   }catch{/* An unreachable store gives no evidence of logout. */}
  }));

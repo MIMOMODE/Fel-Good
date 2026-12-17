@@ -1,20 +1,18 @@
-## Fel Good 1.2.3
+## Fel Good 1.2.4
 
-### العربية
+### Steam
 
-اختر **العربية** من قائمة اللغات في الإعدادات. تدعم الواجهة الآن القراءة من اليمين إلى اليسار، بما في ذلك العروض والسجل وجوائز العجلات وشاشة التحديث. راجع [دليل التثبيت بالعربية](https://github.com/MIMOMODE/Fel-Good/blob/v1.2.3/docs/ar.md).
+- Steam can list a discounted base game in a search for free games when a DLC is free. Fel Good now checks the price before trying to claim the game. A confirmed paid listing no longer triggers a warning.
+- A stale sign-in link or a single rejected license request could make a connected account appear signed out. Fel Good now checks the Steam session again before asking you to sign in.
+- Click a Steam warning to see the affected title and the reason. The copyable report includes a reason code and leaves out the title and link. A temporary error while checking a new license triggers another library check without repeating the request.
 
-### What changed
-
-- Choose **العربية** in Settings for an Arabic interface, right-to-left layout, localized counts and dates, and an Arabic help page. Your existing language and store region stay unchanged.
-- Use **Claim now** on one store, or pick a single game or DLC in Radar. Individual claims leave the wheels and your schedule alone. Pause auto-claim if you want to pick every game yourself.
-- Allkeyshop now handles a paused animation in a minimized window. When the wheel stops, the selected prize appears in Collect and History. Unclear results stay marked as unknown. Only the site can confirm delivery. [Allkeyshop’s rules](https://www.allkeyshop.com/blog/terms-of-service/) prohibit reward bots and allow account suspension. This option is off by default.
+To refresh an old warning, click **Claim now** on the Steam row after updating. This runs a real collection for Steam only.
 
 ### Updating
 
-**Chrome 1.2.2 users** can click **Update** in Fel Good. When prompted, allow GitHub downloads and select the folder already loaded in Chrome. The extension verifies both packages, replaces changed files and reloads itself. If your files have local edits, back them up before updating manually.
+**Chrome 1.2.2 and later** can use **Update** in Fel Good. If prompted, allow GitHub downloads and select the folder already loaded in Chrome. Back up any local code edits before a manual update.
 
-**Earlier versions** require one manual update. Extract the Chrome ZIP over the current folder and reload Fel Good from `chrome://extensions`. Firefox updates remain manual. No additional browser permissions are required in 1.2.3.
+**Earlier versions** require one manual update. Extract the Chrome ZIP over the current folder and reload Fel Good from `chrome://extensions`. Firefox updates remain manual. This release adds no browser permissions.
 
 ## Installation
 
@@ -25,4 +23,4 @@ The interface opens in French. Use the sliders button to change languages. Auto-
 
 Use the two browser ZIPs under Assets. The source archives are for developers. SHA256SUMS.txt lists the checksums of the browser packages.
 
-[Installation guide and screenshots](https://github.com/MIMOMODE/Fel-Good#install) · [Guide en français](https://github.com/MIMOMODE/Fel-Good/blob/main/docs/fr.md)
+[Installation guide and screenshots](https://github.com/MIMOMODE/Fel-Good#install) · [Guide en français](https://github.com/MIMOMODE/Fel-Good/blob/main/docs/fr.md) · [دليل التثبيت بالعربية](https://github.com/MIMOMODE/Fel-Good/blob/v1.2.4/docs/ar.md)

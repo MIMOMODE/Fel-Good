@@ -25,7 +25,11 @@ function page(i){
 }
 const context={
  URL,AbortSignal,document:{createElement:()=>new Element(),querySelector:key=>{if(!nodes.has(key))nodes.set(key,new Element());return nodes.get(key)}},
- fetch:async u=>{assert.equal(u,'https://www.gog.com/userData.json');return {ok:true,json:async()=>({isLoggedIn:signed[2]})}},
+ fetch:async u=>{
+  if(u.startsWith(urls[0]+'search/'))return {ok:true,text:async()=>'<div id="global_actions"><a href="/login/">Login</a></div>'};
+  if(u===urls[0]+'dynamicstore/userdata/')return {ok:true,json:async()=>({rgOwnedApps:signed[0]?[1]:[]})};
+  assert.equal(u,'https://www.gog.com/userData.json');return {ok:true,json:async()=>({isLoggedIn:signed[2]})};
+ },
  chrome:{
  storage:{local:{get:async d=>({...d,...state}),set:async d=>Object.assign(state,d),remove:async k=>delete state[k],onChanged:{addListener(){}}}},
  permissions:{contains:async()=>true},

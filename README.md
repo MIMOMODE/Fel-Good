@@ -104,6 +104,7 @@ When the wheel stops, Fel Good shows the selected prize in Collect and keeps the
 
 ## If a claim needs attention
 
+- **Steam says a game needs attention.** Click the warning under Steam to see the title and the reason. The report you can copy includes a reason code and leaves out the title and link. After an update, click **Claim now** on the Steam row to refresh the previous result.
 - **A store says Log in.** Open the store link, finish signing in, then reopen Fel Good. A store can also ask you to confirm your age or complete a verification step.
 - **A code is waiting.** Open the pending item under the stores. Copy the code before closing the browser if you need it later. The recovery link can survive a restart, but the code itself is kept in session storage.
 - **An offer is missing.** Refresh Radar and check the store, region, end date and filters. Some listings are for manual collection. A minimized window or an inactive tab may appear during a check.

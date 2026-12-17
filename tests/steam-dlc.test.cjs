@@ -45,6 +45,11 @@ function fixture(prefs={}){
   assert.equal(init.credentials,'include');assert.equal(init.cache,'no-store');
   if(path==='/dynamicstore/userdata/'){
    if(state.offline)throw Error('offline');
+   if(state.responses?.length){
+    const next=state.responses.shift();
+    if(next===null)throw Error('temporary failure');
+    return reply({rgOwnedApps:next});
+   }
    return reply(state.library??{rgOwnedApps:[...owned]});
   }
   if(path==='/search/')return reply(state.header||'<div id="global_actions"><a href="/login/">Login</a></div>');
@@ -55,10 +60,15 @@ function fixture(prefs={}){
   }
   if(path.startsWith('/app/')){
    if(state.disableAtPage)db.steamDlc=false;
+   if(state.guestPages>0){
+    state.guestPages--;
+    return reply('<div id="global_actions"><a href="/login/">Login</a></div>');
+   }
    return reply('<div id="account_pulldown"><input name="sessionid" value="sample"></div>');
   }
   if(path.startsWith('/freelicense/')){
    assert.equal(init.method,'POST');
+   if(state.reject)return new Response('{}',{status:state.reject});
    if(state.grant)owned.add(path.endsWith('/302')?11:22);
    return reply({});
   }
@@ -148,6 +158,84 @@ test('a response without a verified license does not count as a claim or trigger
  const f=fixture({steamDlc:true});f.grant=false;await f.scan();
  assert.equal(f.posts().length,1);assert.deepEqual(f.tabs,[]);
  assert(!f.db['jeu:Steam:22']);assert(!f.rows()[0].owned);assert.match(f.db.Steam.text,/vérifier/);
+ assert.equal(f.db.Steam.issues[0].code,'steamConfirmation');
+});
+test('free search includes a paid base next to a real free DLC: skip the base before ratings, tabs and claims',async()=>{
+ const f=fixture({steamMinimum:80});
+ f.games=[item(24010,'Train Simulator Classic')];
+ f.details[24010]={steam_appid:24010,type:'game',name:'Train Simulator Classic',is_free:false,
+  price_overview:{initial:1499,final:299,discount_percent:80},package_groups:[{subs:[{packageid:1300437,price_in_cents_with_discount:299}]}]};
+ let ratings=0;f.ctx.steamScore=async()=>{ratings++;return 100};
+ for(const [manual,list] of [[true,true],[true,false],[false,false]]){
+  await f.scan(manual,list);
+  assert.equal(f.rows().length,0);assert.equal(ratings,0);assert.equal(f.db.steamSession.connected,true);
+  if(!list)assert.equal(f.db.Steam.text,'Aucune offre détectée');
+ }
+ assert.equal(f.db.Steam.issues,undefined);assert.equal(await f.ctx.updateBadge(),false);
+ assert.deepEqual(f.tabs,[]);assert.deepEqual(f.posts(),[]);
+ f.db.steamDlc=true;f.requests.length=0;
+ await f.scan();
+ assert.equal(f.rows().length,1);assert.equal(f.rows()[0].key,'22');
+ assert.equal(f.requests.filter(p=>p==='details:22').length,1);
+ assert.equal(f.posts().length,1);assert.equal(f.db.Steam.text,'DLC ajoutés · 1');
+ assert(!JSON.stringify(f.db).includes('package_groups'));
+});
+test('an empty first read is refreshed before announcing logout or acting on a supposedly missing game',async()=>{
+ const f=fixture();f.games=[item(11)];f.responses=[[],[11]];
+ await f.scan();
+ assert.equal(f.db.steamSession.connected,true);assert(f.rows()[0].owned);
+ assert(!f.requests.includes('/api/appdetails'));assert.deepEqual(f.tabs,[]);assert.deepEqual(f.posts(),[]);
+ f.responses=[[],[]];await f.scan();
+ assert.equal(f.db.steamSession.connected,false);assert.equal(f.db.Steam.text,'Connexion requise');
+ f.games=[];await f.scan();
+ assert.equal(f.db.steamSession.connected,true);assert.equal(f.db.Steam.text,'Aucune offre détectée');
+});
+test('the fallback search discards partial discounts and keeps a genuine giveaway despite an old guest header',async()=>{
+ const f=fixture();
+ const origin='https://store.steampowered.com';
+ const card=(key,discount)=>({href:origin+'/app/'+key+'/',querySelector:s=>({textContent:s==='.discount_pct'?discount:'Item '+key})});
+ f.ctx.location={origin};
+ f.ctx.document={
+  querySelector:s=>s==='#search_result_container'?{}:s==='#global_actions'?{querySelector:q=>q.includes('/login')?{}:null}:null,
+  querySelectorAll:()=>[card(24010,'-80%'),card(11,'-100%')]
+ };
+ f.ctx.steamSearch=async()=>{throw Error('use fallback')};
+ f.ctx.background=async(url,task)=>task(fn=>fn());
+ await f.scan();
+ assert.equal(f.rows().length,1);assert.equal(f.rows()[0].key,'11');assert(f.rows()[0].owned);
+ assert.equal(f.db.steamSession.connected,true);assert.equal(f.db.Steam.text,'Déjà dans la bibliothèque');
+ assert.deepEqual(f.posts(),[]);
+});
+test('a first guest product page can recover, and a temporary failure polling the license never repeats the POST',async()=>{
+ const f=fixture({steamDlc:true});f.guestPages=1;f.responses=[[11],null,[11,22]];
+ await f.scan();
+ assert.equal(f.requests.filter(p=>p==='/app/22/').length,2);assert.equal(f.posts().length,1);
+ assert.equal(f.db.steamSession.connected,true);assert(f.db['jeu:Steam:22']);assert.equal(f.db.Steam.issues,undefined);
+});
+test('product login errors and license rejections are scoped to one offer when the library is signed in',async()=>{
+ for(const [guestPages,reject,code] of [[2,0,'steamSessionMismatch'],[0,401,'steamSessionMismatch'],[0,403,'steamRejected']]){
+  const f=fixture({steamDlc:true});Object.assign(f,{guestPages,reject});
+  await f.scan();
+  assert.equal(f.db.steamSession.connected,true);assert.equal(f.db.Steam.issues[0].code,code);
+  assert.equal(f.db.Steam.issues[0].title,'Starter Pack');assert.equal(f.posts().length,guestPages?0:1);
+  assert(!f.db['jeu:Steam:22']);assert.deepEqual(f.tabs,[]);
+ }
+ const f=fixture({steamDlc:true});f.reject=401;f.responses=[[11],[],[]];await f.scan();
+ assert.equal(f.db.steamSession.connected,false);assert.equal(f.db.Steam.text,'Connexion requise');
+ assert.equal(f.posts().length,1);
+});
+test('a stale guest tab or a late observation never overwrites a more recent login',async()=>{
+ const f=fixture(),tab={id:1,url:'https://store.steampowered.com/'};
+ f.ctx.chrome.tabs.get=async()=>tab;
+ let probes=0;
+ f.ctx.probeTab=async()=>{probes++;return false};
+ await f.ctx.observeStore(tab);
+ assert.equal(probes,2);assert.equal(f.db.steamSession.connected,true);
+ f.owned.clear();await f.ctx.observeStore(tab);
+ assert.equal(f.db.steamSession.connected,false);
+ f.ctx.probeTab=async()=>{await f.ctx.recordSession('Steam',true,Date.now()+100);return false};
+ await f.ctx.observeStore(tab);
+ assert.equal(f.db.steamSession.connected,true);
 });
 test('Epic and IndieGala skip matching profile confirmations until sign-out, including manual scans',async()=>{
  for(const shop of ['Epic Games','IndieGala']){

@@ -125,6 +125,8 @@ function renderEpicMarket(data,active,busy){
 }
 function localizedStatus(text){
  if(language==='fr')return text;
+ const mixed=text.match(/^(\d+ à vérifier en boutique) · (.+)$/);
+ if(mixed)return localizedStatus(mixed[1])+' · '+localizedStatus(mixed[2]);
  if(text==='Pays de la boutique à vérifier')return t('epicMarketUnknown');
  if(text==='Jeu de base manquant')return t('steamBaseMissing');
  if(text==='Vérification de la bibliothèque impossible')return t('steamLibraryUnknown');
@@ -337,6 +339,7 @@ function renderCatalog(data,active,busy){
  $('#upcoming').open=data.showFuture!==false;
 }
 function issueText(issue){
+ if(steamIssueCodes.includes(issue.code))return t(issue.code);
  if(issue.code==='region')return t('epicRegionNotice');
  if(language==='fr')return issue.reason;
  const keys={challenge:'healthEpicGate',consent:'healthAction',button:'healthEpicGetButtonMissing',checkout:'healthUnfinished',tab:'healthNetwork'};
@@ -349,6 +352,10 @@ function diagnosticText(data,shop,version){
  for(const row of (data.activity||[]).slice(0,6)){
   const states=row.states.filter(s=>stores.includes(s.shop)&&(!shop||s.shop===shop)&&['ok','action','login','network'].includes(s.result));
   if(states.length)lines.push(new Date(row.started).toISOString()+' · '+states.map(s=>s.shop+' '+s.result).join(', '));
+ }
+ if(!shop||shop==='Steam'){
+  const reasons=[...new Set((data.Steam?.issues||[]).map(i=>i.code).filter(code=>steamIssueCodes.includes(code)))];
+  if(reasons.length)lines.push('Steam · '+reasons.join(', '));
  }
  if(!shop||shop==='Epic Games'){
   const safe=['region','frame','button','checkout','confirmation','priceTotal','priceTitle','priceAmount','priceConflict','price','balance','consent','challenge','redirect','unverified','tab'];

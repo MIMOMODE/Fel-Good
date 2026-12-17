@@ -241,11 +241,11 @@ async function discover(shop,hints=[]){
  ]);
  let base=games;
  if(!base){
+  const started=Date.now();
   const result=await background(STEAM_GAMES_URL,run=>run(steamList)).catch(()=>null);
   if(!result&&!dlc?.length)throw Error('Steam');
   if(result){
-   await recordSession(shop,result.login);
-   if(result.login===false)return null;
+   if(result.login===true)await recordSession(shop,true,started);
    if(result.login===null&&!result.games?.length&&!dlc?.length)throw Error('Session inconnue');
   }
   base=result?.games;
@@ -313,7 +313,8 @@ async function claim(shop,game,library){
    await sleep(2000);
   }
   if(framePending)return 'frame';
-  return epic?({start:'button',submitted:'checkout',ordered:'confirmation'})[phase]:'blocked';
+  return epic?({start:'button',submitted:'checkout',ordered:'confirmation'})[phase]:
+   phase==='submitted'?'steamConfirmation':'blocked';
  });
 }
 const epicReasons={
@@ -369,14 +370,23 @@ async function markPreviousClaims(shop,games){
  }
 }
 async function prepareSteamCatalog(games,listOnly){
+ const started=Date.now();
  const library=await steamLibrary();
- if(library!==null)await recordSession('Steam',!!library);
- for(const game of games){
+ if(library!==null)await recordSession('Steam',!!library,started);
+ for(let i=games.length-1;i>=0;i--){
   if(interrupted())break;
+  const game=games[i];
   game.owned=!!library&&library.has(Number(game.key));
   game.libraryUnknown=!library;
-  if(listOnly&&library&&!game.owned&&game.dlc&&await eligible('Steam',game)){
-   const app=await steamDetails(game.key).catch(()=>null);
+  if(!library||game.owned||!await eligible('Steam',game))continue;
+  const app=await steamDetails(game.key).catch(()=>null);
+  if(steamPaidOffer(app,game)){
+   games.splice(i,1);
+   continue;
+  }
+  // Reuse this response within the scan. saveCatalog only stores display fields.
+  game.steamInfo=app;
+  if(listOnly&&game.dlc){
    const base=steamBaseId(app,game.key);
    if(base)game.baseMissing=!library.has(base);
   }
@@ -418,6 +428,12 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
  if(library===null)return report('Vérification de la bibliothèque impossible');
  if(!games.length){
   if(shop==='Steam'&&games.failures?.length)return report('Accès impossible · nouvel essai prévu');
+  if(shop==='Steam'&&library===undefined&&currentSession(await local.get('steamSession'),shop)===false){
+   const started=Date.now();
+   const signed=await checkSteamSession(scanTimeout(7500));
+   await recordSession(shop,signed,started);
+   if(signed===false)return report('Connexion requise');
+  }
   if(shop==='Epic Games')await verifyStoreHeader(shop);
   return report('Aucune offre détectée');
  }
@@ -455,6 +471,21 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
   let outcome;
   try{outcome=await claim(shop,g,library)}catch{outcome='tab'}
   if(outcome==='missing-base'){catalogRow.baseMissing=true;missingBase++;continue}
+  if(shop==='Steam'&&outcome==='login'){
+   // A single product page or rejected request cannot sign the whole store out.
+   const started=Date.now();
+   const fresh=await steamLibrary();
+   if(fresh===null)return report('Vérification de la bibliothèque impossible');
+   await recordSession(shop,!!fresh,started);
+   if(!fresh)return report('Connexion requise');
+   library=fresh;
+   outcome=fresh.has(Number(g.key))?'owned':'steamSessionMismatch';
+  }
+  if(shop==='Steam'&&!['claimed','owned'].includes(outcome)){
+   const code=outcome==='tab'?'steamTab':steamIssueCodes.includes(outcome)?outcome:'steamOffer';
+   issues.push({title:displayTitle(g),key:g.key,url:g.url,code});
+   continue;
+  }
   if(shop==='Epic Games'&&!['claimed','owned','login'].includes(outcome)){
    issues.push({title:displayTitle(g),key:g.key,url:g.url,code:outcome,reason:epicReasons[outcome]||'Ajout non confirmé'});
    if(outcome==='challenge')break;
@@ -494,6 +525,7 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
  if(cache)await cache.set({[cacheKey]:confirmed});
  const count=added-dlcAdded;
  const result=[count===1?'1 jeu ajouté':count?count+' jeux ajoutés':'',dlcAdded?'DLC ajoutés · '+dlcAdded:''].filter(Boolean).join(' · ');
+ if(shop==='Steam'&&issues.length)return report(issues.length+' à vérifier en boutique'+(added?' · '+result:''),issues);
  if(issues.length)return report((added?added+' ajouté(s) · ':'')+issues.length+' à vérifier · Radar ↗',issues);
  if(issues.length===0&&!failed&&!added&&!unverified){
   if(!attempts)return report('Aucune offre sélectionnée');
@@ -961,7 +993,12 @@ async function observeStore(tab){
   if(resetting)return;
   const current=await chrome.tabs.get(tab.id);
   if(current.url!==tab.url)return;
-  const answer=await probeTab(shop,current);
+  let answer=await probeTab(shop,current);
+  if(shop==='Steam'&&answer===false){
+   if(delay===600)continue;
+   answer=await checkSteamSession();
+   if(resetting||!await enabled(shop))return;
+  }
   if(typeof answer==='boolean'){
    await recordSession(shop,answer,started);
    if(answer||shop==='Steam'||shop==='IndieGala')return;

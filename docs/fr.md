@@ -43,6 +43,8 @@ Dans **Paramètres → Steam**, activez **Récupérer aussi les DLC** pour inclu
 
 Fel Good compare les identifiants des offres à votre bibliothèque Steam avant de consulter les avis ou d’ouvrir un onglet produit. Si la bibliothèque est inaccessible, il attend la prochaine vérification. La liste complète reste en mémoire le temps du passage.
 
+Si Steam affiche « à vérifier en boutique », cliquez sur le message pour voir le titre et la raison. Le rapport à copier contient un code de diagnostic sans le titre ni le lien. Après une mise à jour, cliquez sur **Récupérer** à côté de Steam pour actualiser le dernier résultat.
+
 Pour Epic Games et IndieGala, Fel Good utilise les ajouts confirmés dans ce profil. Si vous changez de compte sans vous déconnecter, désactivez puis réactivez la boutique dans **Collecte** pour vérifier à nouveau ses offres. Votre historique reste intact.
 
 ## Pays de la boutique Epic Games

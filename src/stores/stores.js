@@ -54,6 +54,8 @@ function steamList(){
  if(location.origin!=='https://store.steampowered.com'||!document.querySelector('#search_result_container'))return null;
  const games=[];
  for(const a of document.querySelectorAll('#search_result_container a.search_result_row:not(.ds_owned)')){
+  const discount=a.querySelector('.discount_pct')?.textContent.trim();
+  if(/^[-−]?\d{1,2}\s*%$/.test(discount))continue;
   const key=a.href.match(/^https:\/\/store\.steampowered\.com\/app\/(\d+)\//)?.[1];
   const title=a.querySelector('.title')?.textContent.trim();
   if(key&&title)
@@ -65,7 +67,7 @@ async function steamStep(key,submitted){
  if(location.origin!=='https://store.steampowered.com')return 'blocked';
  const response=await fetch('/dynamicstore/userdata/',{cache:'no-store'});
  const data=await response.json();
- const owned=submitted&&Array.isArray(data.rgOwnedApps)?new Set(data.rgOwnedApps):parseSteamOwnedApps(data);
+ const owned=parseSteamOwnedApps(data);
  if(!owned)return 'blocked';
  if(owned.has(Number(key)))return submitted?'claimed':'owned';
  if(submitted)return 'wait';
@@ -198,13 +200,4 @@ function epicStep(key,end,phase,fromFeed=false,title='',bundle=false){
  }
  if(phase==='submitted'&&frames.some(f=>!f.contentDocument&&f.src))return 'framePending';
  return 'wait';
-}
-
-
-
-
-function parseSteamOwnedApps(data) {
-    const owned = data?.rgOwnedApps;
-    if (!Array.isArray(owned) || !owned.every(id=>Number.isSafeInteger(id)&&id>0)) return null;
-    return new Set(owned);
 }

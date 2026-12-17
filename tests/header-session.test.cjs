@@ -10,6 +10,9 @@ const login='<div id="global_actions"><a href="https://store.steampowered.com/lo
 assert.equal(read('Steam',noise+login),false);
 assert.equal(read('Steam',noise+'<span id="account_pulldown">'),true);
 assert.equal(read('Steam',noise),null);
+assert.equal(read('Steam','<div id="global_actions"><a href="/account/">Account</a></div>'),true);
+assert.equal(read('Steam','<div id="global_actions"><a class="user_avatar"></a></div>'),true);
+assert.equal(read('Steam','<div id="global_actions"><span id="language_pulldown"></span></div><a href="/login/">Sign in to review</a>'),null);
 assert.equal(read('IndieGala',noise+"<div class='right header-top-user'><div class='header-top-notlogged'>"),false);
 assert.equal(read('IndieGala',noise+'<div class="header-top-user">'),true);
 assert.equal(read('IndieGala',noise),null);

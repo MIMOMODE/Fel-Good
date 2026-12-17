@@ -144,6 +144,8 @@ test('report preview is allow-listed and translations cover settings, pending st
  const report=c.diagnosticText({legacyEmail:'private',activity:[{started:1,states:[{shop:'Steam',result:'ok'},{shop:'Steam',result:'private'}]}],
   'Epic Games':{issues:[{title:'private',code:'price'},{code:'private'}]},'attente:1':{title:'private'}},null,'5');
  assert(!report.includes('private'));assert(report.includes('Steam ok'));assert(report.includes('price'));
+ const steamReport=c.diagnosticText({Steam:{issues:[{code:'steamConfirmation',title:'private',url:'private'},{code:'private'}]}},'Steam','1.2.4');
+ assert.match(steamReport,/Steam · steamConfirmation/);assert.doesNotMatch(steamReport,/private/);
  const wheelReport=c.diagnosticText({activity:[{started:1,states:[{shop:'IndieGala',result:'ok'}]}],
   wheelCheck:{status:'unconfirmed',time:2,label:'private'},aksCheck:{status:'private',time:3},
   wheelAttempt:{label:'private'},wheelHistory:[{label:'private'}]},'IndieGala','1.1');
