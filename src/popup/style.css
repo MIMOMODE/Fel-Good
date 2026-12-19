@@ -153,6 +153,23 @@ nav [aria-pressed=true],#settings[aria-pressed=true]{background:var(--soft);colo
 .preferences small:empty{display:none}
 .preferences input:disabled{opacity:.45;cursor:default}
 .preferences label:has(input:disabled){color:var(--muted)}
+#ig-library,#indie-alert{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin:6px 0 12px}
+.ig-actions,#indie-alert,.ig-key{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#indie-alert{margin-top:18px;flex-wrap:wrap}
+#indie-alert a{color:var(--orange)}
+#indie-alert button,#ig-library button{font-weight:600;font-size:13px;color:var(--accent)}
+#ig-library button:disabled,#indie-alert button:disabled{opacity:.55}
+#ig-scan,.ig-key button{padding:7px 10px;background:var(--soft);border-radius:9px}
+#ig-results{margin:10px 0;font-size:13px}
+#ig-results .ig-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:9px 0;color:var(--muted)}
+#ig-results span,.ig-key b{overflow-wrap:anywhere}
+#ig-rows{max-height:245px;overflow-y:auto}
+.ig-key{border-top:1px solid var(--line);padding:10px 0;font-size:13px}
+.ig-key button{flex-shrink:0}
+.ig-key b{unicode-bidi:plaintext}
+#ig-library label{border-top:1px solid var(--line);padding-top:12px;font-size:13px}
+#ig-note{margin:0}
+#ig-library a:hover,#indie-alert a:hover,#ig-library button:hover{text-decoration:underline}
 #legacyEmail:invalid{border-color:var(--orange)}
 #options-done{background:var(--soft);padding:10px 20px;border-radius:10px}
 #options #reset-data{margin:0}

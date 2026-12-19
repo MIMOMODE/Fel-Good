@@ -42,7 +42,7 @@ Run `node scripts/check-stores.mjs` to check the signed-out Steam search and tag
 
 ## Local candidate
 
-Run `node scripts/build.mjs dist/1.3.0 --stores` from the project root. The Chrome directory is the standard unpacked app. Keep your current profile and directory to test history migration. The two directories ending in `-store` omit the GitHub installer and use browser-managed updates. See the [submission notes](store/README.md). Do not use the submission builds for GitHub downloads.
+Run `node scripts/build.mjs dist/1.3.1 --stores` from the project root. The Chrome directory is the standard unpacked app. Keep your current profile and directory to test history migration. The two directories ending in `-store` omit the GitHub installer and use browser-managed updates. See the [submission notes](store/README.md). Do not use the submission builds for GitHub downloads.
 
 ## Before publishing
 

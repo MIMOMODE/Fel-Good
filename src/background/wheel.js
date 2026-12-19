@@ -110,16 +110,16 @@ function steamReceipt(){
   [/too many recent/i,'RateLimited'],[/in this country/i,'Region'],[/ownership of another/i,'NeedsBaseGame']];
  return {outcome:reasons.find(([re])=>re.test(msg))?.[1]||'Failed'};
 }
-async function activatePrize(id,entry,code){
- const prefs=await setting();
- if(!prefs.steamKeys||!prefs.wheel||!prefs.enabled.includes('Steam')||!await enabled('IndieGala')||
-   !/^[A-Z0-9]{4,7}(?:-[A-Z0-9]{4,7}){2,4}$/.test(code))return false;
+function validSteamCode(code){
+ return typeof code==='string'&&/^[A-Z0-9]{4,7}(?:-[A-Z0-9]{4,7}){2,4}$/.test(code);
+}
+async function submitSteamPrize(code,allowed){
+ if(!validSteamCode(code)||!await allowed())return null;
  let result;
  try{
   result=await background(steamRegister+'?l=english',async run=>{
    if(!await run(readSteamLoginState))return {outcome:'SignedOut'};
-   const now=await setting();
-   if(!now.wheel||!now.steamKeys||!now.enabled.includes('Steam')||!await enabled('IndieGala'))return null;
+   if(!await allowed())return null;
    if(!await run(registerPrize,[code],'MAIN'))return null;
    for(let n=0;n<18;n++){
     await sleep(700);
@@ -129,6 +129,15 @@ async function activatePrize(id,entry,code){
    return null;
   });
  }catch{}
+ return result;
+}
+async function activatePrize(id,entry,code){
+ const allowed=async()=>{
+  const prefs=await setting();
+  return prefs.steamKeys&&prefs.wheel&&prefs.enabled.includes('Steam')&&await enabled('IndieGala');
+ };
+ if(!validSteamCode(code)||!await allowed())return false;
+ const result=await submitSteamPrize(code,allowed);
  const outcome=result?.outcome||'Failed';
  if(!['activated','owned'].includes(outcome)){
   await local.set({[id]:{...entry,reason:'pendingReasonSteam'+outcome}});
@@ -172,7 +181,11 @@ async function checkWheel(){
   await wheelStatus('permission');return;
  }
  const home=wheelSite+'/';
- const library=()=>background(giftLibrary,run=>run(giftList)).catch(()=>null);
+ const library=()=>background(giftLibrary,async run=>{
+  const gifts=await run(giftList);
+  if(typeof setIndieLock==='function')await setIndieLock(gifts?false:await run(indieLockState));
+  return gifts;
+ }).catch(()=>null);
  const verify=()=>background(home,run=>run(wheelReady,[true])).catch(()=>'unknown');
  let attempt=wheelAttempt?.day===day?wheelAttempt:null;
  const unavailable=async()=>{

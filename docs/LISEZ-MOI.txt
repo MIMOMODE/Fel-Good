@@ -1,4 +1,4 @@
-Fel Good 1.3.0
+Fel Good 1.3.1
 
 Installation et mise à jour
 
@@ -44,6 +44,14 @@ Lorsqu’une autorisation est nécessaire, acceptez-la une seule fois. Le naviga
 • IndieGala permet les jeux gratuits et, sur demande, un tour de la roue par jour. Le résultat est visible sous les jeux dans Collecte. Seuls les nouveaux cadeaux identifiés après le tour sont examinés. L’activation des clés Steam est une option séparée. Elle utilise le compte Steam connecté et coche la case d’acceptation de l’accord de souscription Steam. Laissez cette option désactivée si vous préférez confirmer vous-même. Steam et IndieGala doivent être actifs.
 • Prime Gaming utilise Amazon Luna et nécessite un abonnement existant. Aucun abonnement ou essai n’est souscrit. Sélectionnez les destinations dans les paramètres. Amazon Games et Epic peuvent nécessiter une association de comptes. Les codes GOG, Microsoft et Legacy Games sont appliqués à la destination choisie. Pour Microsoft, utilisez l’interrupteur de Collecte. Les destinations Epic Games et GOG exigent que la boutique correspondante soit activée dans Collecte et choisie dans les paramètres Prime. Le catalogue Microsoft et le Game Pass ne sont pas parcourus. Vérifiez les comptes avant toute activation, généralement définitive.
 • Legacy Games utilise l’adresse électronique que vous saisissez. L’adresse est conservée localement et fournie uniquement au formulaire de Legacy Games. La case de newsletter est décochée. Sans adresse valide, le code est conservé pour une validation manuelle. Le bouton Activer ouvre le formulaire lorsqu’un lien est disponible.
+
+Clés Steam dans la bibliothèque IndieGala
+
+Activez IndieGala dans Collecte, puis la recherche de clés dans Paramètres → IndieGala. « Vérifier les clés » consulte les bundles, la boutique, les cadeaux Gameplay et les tirages gagnés. Ce bouton ne révèle ni n’active de clé. Les jeux Showcase sont distincts des clés Steam. Fel Good ne participe pas aux tirages et ne dépense pas de GalaSilver.
+
+« Activer » demande confirmation pour une seule clé. Vérifiez votre compte Steam avant de confirmer. Révéler une clé peut empêcher de l’offrir. L’activation automatique des clés masquées pendant les collectes complètes est une option séparée, désactivée par défaut. Elle inclut l’acceptation de l’accord Steam. Une clé déjà révélée requiert une confirmation individuelle.
+
+Une vérification partielle peut laisser des clés non détectées. Si la bibliothèque est verrouillée, ouvrez l’alerte dans Collecte ou la notification de bureau. Déverrouillez la page directement chez IndieGala et relancez la vérification.
 
 Roues
 

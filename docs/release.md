@@ -1,21 +1,14 @@
-## Fel Good 1.3.0
+## Fel Good 1.3.1
 
-### Choose games individually
+### Steam keys in your IndieGala library
 
-Steam can skip games with an AI disclosure, mature content or any of 14 selected tags. Filters are off by default. Skipped games stay in Radar, where you can make an exception for one title. Each claim still needs a matching free offer. Steam DLC requires the base game.
+Enable IndieGala in **Collect** and turn on library checks in **Settings → IndieGala**. **Check keys** looks at bundles, store orders, Gameplay gifts and giveaways already won. The extension never buys tickets or spends GalaSilver. A section that fails to load is marked unavailable.
 
-### Smaller history
+Choose **Activate** to confirm one key on the signed-in Steam account. A separate switch enables automatic activation of hidden keys during full collections. It starts off, even if you previously enabled activation for wheel prizes. Previously revealed keys require individual confirmation. Activating a key includes accepting the Steam Subscriber Agreement. Revealing a key can prevent you from gifting it.
 
-History displays one row per game and loads 25 rows at a time. Export CSV includes every match in the current filter. Existing claims migrate automatically. Keep the same browser profile and extension directory. Older releases cannot read compressed records.
+### Locked library
 
-### More reliable checks
-
-- Automatic country detection remembers the last market confirmed by a signed-in Epic tab. Closing the tab no longer changes the catalog. A manual store selection still takes priority.
-- The Epic mobile catalog now accepts larger responses and recognizes released, zero-price Claim offers without an expiry date.
-- Epic gets one reload if the Get button is missing, a separate checkout wait and a bounded retry near expiry. A country restriction stays tied to that market and offer.
-- Steam checks the library before and after claiming. A failed lookup bypasses the claim. An ambiguous submission prompts another ownership check.
-- Optional desktop notifications report confirmed additions or stores that need attention. Repeated unexpected store responses are highlighted in the panel.
-- The last six scan summaries support diagnostics. No account information, game codes or gift links are included in the report.
+A warning in **Collect** opens your IndieGala library. If desktop notifications are enabled, Fel Good sends one alert per lock. Unlock the library directly on IndieGala and run **Check keys** again.
 
 [Steam’s rules](https://store.steampowered.com/agreement/?l=english#4) restrict automation. Turn off Steam in Collect to avoid automated requests.
 

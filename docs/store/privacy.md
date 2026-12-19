@@ -8,6 +8,8 @@ The extension saves preferences, local claim history, recent catalogs, limited w
 
 Use **History → Export CSV** to save a copy of the selected game records. Reset in Settings clears the extension’s saved data. Files you downloaded and entries in store accounts remain under your control.
 
+Optional IndieGala library checks store game names, source categories, the last check and per-item activation states in this browser profile. The library list uses hashed references and excludes serials, unlock codes and gift links. For a requested activation, the extension sends the selected key to Steam using the signed-in session. A library check alone does not send keys to Steam.
+
 ## Requests to other services
 
 Enabled stores receive normal web requests, including the browser session information needed to check sign-in, read ownership and complete an eligible claim. Fel Good uses store pages, offer identifiers, license forms and responses for these actions. Epic receives the market country used to look up offers. The extension remembers the last two-letter country code confirmed by the signed-in Epic store in local browser storage. Before that first confirmation it can estimate a country from the time zone. No separate location service is used.

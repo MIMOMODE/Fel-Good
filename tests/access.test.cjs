@@ -54,6 +54,23 @@ function fixture(initial={}){
   granted,restart:()=>{ctx=restart()},eligible:kind=>ctx.eligible('Prime Gaming',{kind})};
 }
 
+test('IndieGala library access shares the wheel origin without sharing Steam consent',async()=>{
+ const f=fixture({enabled:['Steam','IndieGala'],wheel:true,steamKeys:true});
+ assert(!await f.send('indieAuto',true));
+ await f.begin('indieKeys','ig',{popup:false});
+ await f.grant('Wheel');
+ assert(f.db.indieKeys&&!f.db.indieAuto);
+ await f.send('wheel',false);
+ assert(f.db.indieKeys&&!f.db.steamKeys&&f.granted.size);
+ assert(await f.send('indieAuto',true));
+ await f.send('Steam',false);
+ assert(!f.db.indieAuto&&f.db.indieKeys);
+ await f.send('Steam',true);
+ assert(!f.db.indieAuto);
+ await f.send('indieAuto',true);
+ await f.revoke('Wheel');
+ assert(!f.db.indieKeys&&!f.db.indieAuto&&!f.db.steamKeys);
+});
 test('a grant completes a closed popup request after a worker restart, exactly once',async()=>{
  const f=fixture();
  await f.begin('Prime Gaming');

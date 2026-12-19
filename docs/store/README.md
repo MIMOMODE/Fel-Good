@@ -14,7 +14,7 @@ Some offers need a paid membership, a compatible account region or a verificatio
 
 ## Files
 
-- Run `node scripts/build.mjs dist/1.3.0 --stores`. Use the ZIP of `chrome-store` for Chrome Web Store review and the ZIP of `firefox-store` for Firefox Add-ons review. Each archive starts with `manifest.json`. Both use browser-managed updates.
+- Run `node scripts/build.mjs dist/1.3.1 --stores`. Use the ZIP of `chrome-store` for Chrome Web Store review and the ZIP of `firefox-store` for Firefox Add-ons review. Each archive starts with `manifest.json`. Both use browser-managed updates.
 - The [128-pixel icon](../../assets/icone.png) and the [promotional tile](promo.png) use the extension’s artwork. [Collect](collect.png), [History](history.png) and [Settings](settings.png) are 1280 × 800 browser captures with demonstration data.
 - The [privacy notice](privacy.md) needs a public URL before submission. Include the source snapshot and these build instructions with Firefox review. No dependencies or network downloads are needed to build with Node 22 or newer.
 

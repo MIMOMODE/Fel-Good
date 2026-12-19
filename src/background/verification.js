@@ -3,7 +3,7 @@
 const verificationFiles=['manifest.json','src/config.js','src/claims.js','src/epic-region.js',
  'src/stores/engine.js','src/stores/stores.js','src/stores/extras.js','src/background/discovery.js',
  'src/background/silent.js','src/background/worker.js','src/background/verification.js',
- 'src/background/wheel.js','src/background/allkeyshop.js','src/background/access.js'];
+ 'src/background/wheel.js','src/background/indie-keys.js','src/background/allkeyshop.js','src/background/access.js'];
 async function claimFingerprint(read){
  const parts=await Promise.all(verificationFiles.map(async path=>{
   const text=await read(path);

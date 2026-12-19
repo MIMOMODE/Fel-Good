@@ -57,7 +57,7 @@ The screenshots use sample games and sign-in states. **History** records confirm
 | Steam | Free-to-keep games and optional DLC. The minimum rating applies to games only. |
 | Epic Games | Weekly giveaways, limited 100% discounts and optional Android and iOS offers. iOS availability depends on region. |
 | GOG | Giveaways from the official store. |
-| IndieGala | Freebies and an optional daily wheel spin. Enabling automatic Steam key redemption also authorizes acceptance of the Steam Subscriber Agreement for that step. |
+| IndieGala | Freebies, an optional daily wheel spin and a separate check for Steam keys in your library. |
 | Prime Gaming | Offers available with an existing Prime membership. Choose destinations in Settings. Some offers need linked accounts. |
 | Microsoft | Microsoft codes from Prime Gaming. Enable both switches in Collect. |
 
@@ -104,6 +104,14 @@ If the detected country is wrong, select the country of your Epic store. The cho
 The same country applies to weekly giveaways, limited-time discounts and mobile offers. If Epic’s sale search fails, Fel Good only checks extra listings tagged for the selected country. Offers can be missing during a store outage. Radar flags the unavailable source.
 
 Some Android and iOS releases appear on Epic’s free games shelf without an end date. Fel Good checks the live offer again before a claim. It requires a released game, an active Claim option and an explicit price of zero for these listings. Radar leaves the expiry blank when Epic supplies none.
+
+## Steam keys in your IndieGala library
+
+Enable IndieGala in **Collect**, then open **Settings → IndieGala** and enable library checks. **Check keys** reads the signed-in [IndieGala library](https://www.indiegala.com/library) without revealing or activating anything. The same check runs during full collections. It looks in Bundles, Store, Gameplay gifts and Giveaways won. It never enters a draw, buys tickets or spends GalaSilver. Showcase games are separate from Steam keys.
+
+**Activate** asks for confirmation for a single key. Verify the signed-in Steam account first. Revealing a key can make it ineligible for gifting. Automatic activation during full collections has a separate switch, off by default. It covers hidden keys only and includes accepting the Steam Subscriber Agreement. Previously revealed keys require individual confirmation. Fel Good checks ownership when an app ID is available. Only Steam can confirm an activation.
+
+If a section is unavailable, the counts are partial. A locked library shows a link in **Collect**. With desktop notifications enabled, click the alert to open IndieGala, unlock the library yourself, then run **Check keys** again. Fel Good does not request or submit an unlock code.
 
 ## Daily wheels
 

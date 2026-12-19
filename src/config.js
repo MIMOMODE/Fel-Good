@@ -47,6 +47,7 @@ function claimKey(g){
 const steamTags={1667:'Horror',4085:'Anime',3799:'Visual Novel',9551:'Dating Sim',493:'Early Access',
  597:'Casual',1664:'Puzzle',599:'Simulation',9:'Strategy',701:'Sports',699:'Racing',1774:'Shooter',1662:'Survival',128:'Massively Multiplayer'};
 const defaults={
+ indieKeys:false,indieAuto:false,
  notify:false,steamSkipAI:false,steamSkipMature:false,steamSkipTags:[],
  enabled:stores.slice(0,3),hours:6,autoClaim:true,dailyHour:null,checkOnStartup:true,
  steamMinimum:null,steamDlc:false,epicCountry:null,lastEpicCountry:null,epicSalesOn:true,android:false,ios:false,wheel:false,aksSpin:false,steamKeys:false,
@@ -64,15 +65,16 @@ function selectedTargets(data){
 // The switches in Collecte govern automatic actions. Keep opt-ins separate so
 // that re-enabling a shop can restore preferences without creating new ones.
 const primeOptions=targets.filter(key=>key!=='Windows');
-const flagStore={steamDlc:'Steam',steamSkipAI:'Steam',steamSkipMature:'Steam',epicSalesOn:'Epic Games',android:'Epic Games',ios:'Epic Games',interactiveEpic:'Epic Games',wheel:'IndieGala',steamKeys:'IndieGala'};
+const flagStore={steamDlc:'Steam',steamSkipAI:'Steam',steamSkipMature:'Steam',epicSalesOn:'Epic Games',android:'Epic Games',ios:'Epic Games',interactiveEpic:'Epic Games',wheel:'IndieGala',steamKeys:'IndieGala',indieKeys:'IndieGala',indieAuto:'IndieGala'};
 const accessGroup={
- notify:'Notifications',
+ notify:'Notifications',indieKeys:'Wheel',
  IndieGala:'IndieGala','Prime Gaming':'Prime Gaming',Microsoft:'Microsoft',
  android:'Mobile',ios:'Mobile',wheel:'Wheel',aksSpin:'Allkeyshop','prime-Legacy':'Legacy',loot:'Loot',radar:'Radar'
 };
 function canUseOption(key,prefs){
  const active=shop=>prefs.enabled.includes(shop);
- if(Object.hasOwn(flagStore,key))return active(flagStore[key])&&(key!=='steamKeys'||prefs.wheel&&active('Steam'));
+ if(Object.hasOwn(flagStore,key))return active(flagStore[key])&&
+  (key!=='steamKeys'||prefs.wheel&&active('Steam'))&&(key!=='indieAuto'||prefs.indieKeys&&active('Steam'));
  if(key.startsWith('prime-')){
   const shop=targetNames[key.slice(6)];
   return active('Prime Gaming')&&(!stores.includes(shop)||active(shop));

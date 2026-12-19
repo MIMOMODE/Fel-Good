@@ -19,6 +19,8 @@ async function saveSwitch(key,on,prefs){
  let values;
  if(stores.includes(key)){
   values={enabled:stores.filter(shop=>shop===key?on:prefs.enabled.includes(shop))};
+  if(!on&&(key==='Steam'||key==='IndieGala'))values.indieAuto=false;
+  if(!on&&key==='IndieGala')values.indieLibrary=null;
   // Freeze legacy defaults before changing the stores used to derive them.
   if(key==='Prime Gaming'||key==='Microsoft'||prefs.enabled.includes('Prime Gaming')&&!prefs.primeTargets){
    const chosen=selectedTargets(prefs);
@@ -30,6 +32,7 @@ async function saveSwitch(key,on,prefs){
  }else if(key==='loot')values={loot:on,discovery:null};
  else if(key==='aksSpin'&&!on)values={aksSpin:false,aksCheck:null};
  else if(key==='wheel'&&!on)values={wheel:false,steamKeys:false,wheelIssue:false};
+ else if(key==='indieKeys'&&!on)values={indieKeys:false,indieAuto:false,indieLibrary:null};
  else values={[key]:on};
  await local.set(values);
  if(!on&&stores.includes(key))await local.remove(sessionKey(key));
@@ -88,7 +91,7 @@ async function changeSwitch({toggle:key,on,id}){
  if(on)return false;
  if(request?.key===key)await chrome.storage.session.remove(name);
  await saveSwitch(key,false,prefs);
- // Android and iOS share an origin. Release it only after the last opt-out.
+ // Shared origins (mobile offers, IndieGala) stay granted until the last opt-out.
  const inUse=Object.keys(accessGroup).some(k=>k!==key&&accessGroup[k]===group&&switchedOn(k,prefs));
  if(!inUse&&key!=='radar')await chrome.permissions.remove(accessFor(group)).catch(()=>{});
  return true;

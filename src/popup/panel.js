@@ -28,7 +28,10 @@ async function changeControl(key,on){
  // storage write before opening the prompt, especially in Firefox.
  const remembered=chrome.storage.session.set({['access:'+group]:request});
  let allowed=false;
- try{allowed=await chrome.permissions.request(accessFor(group))}catch{}
+ try{allowed=await chrome.permissions.request(accessFor(group))}catch{
+  // Chrome can reject the request when a shared origin is already granted.
+  allowed=await chrome.permissions.contains(accessFor(group)).catch(()=>false);
+ }
  await remembered;
  return chrome.runtime.sendMessage({toggle:key,id,on:allowed});
 }
@@ -166,7 +169,7 @@ function showScan(data,busy,active){
    $('#cancel').disabled=true;
    return;
   }
-  scanState('busy',step?(step.wheelOnly?textFor('wheelTitle','Roues'):textFor('scheduleCheckLabel','Vérification'))+' · '+step.shop:textFor('claimNowButtonBusy','Recherche…'),step);
+  scanState('busy',step?(step.keys?textFor('igScan','Clés Steam'):step.wheelOnly?textFor('wheelTitle','Roues'):textFor('scheduleCheckLabel','Vérification'))+' · '+step.shop:textFor('claimNowButtonBusy','Recherche…'),step);
  }else if(!active.length){
   scanState('off',textFor('paused','Collecte en pause'));
  }else if(data.scanResult?.only){

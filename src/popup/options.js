@@ -236,6 +236,7 @@ async function renderControls(data,alarm,busy,active,id){
  if(document.activeElement!==email)email.value=prefs.legacyEmail;
  $('#email-note').textContent=t(email.value&&!validEmail(email.value)?'legacyEmailInvalid':'legacyEmailHint');
  renderWheels(prefs,busy);
+ renderIndieKeys(prefs,busy);
  const key=data.lastKey;
  $('#key-result').textContent=key?t(key.outcome==='owned'?'indieGalaSteamKeyOwned':'indieGalaSteamKeyActivated',{GAME:key.title,DATE:date(key.time)}):'';
  if(!$('#radar').hidden)renderCatalog(data,active,busy);
@@ -246,6 +247,64 @@ async function renderControls(data,alarm,busy,active,id){
  if(id!==renderID)return;
  const container=$('#pending');container.replaceChildren();
  for(const [key,p] of pending)pendingRow(container,key,p,codes['code:'+key],busy,prefs);
+}
+// Steam keys from the signed-in library are independent of wheel prizes.
+async function requestIndieKeys(button,row){
+ if(row&&!confirm(row.title+'\n\n'+t('igConfirm')))return;
+ button.disabled=true;
+ try{
+  if(!await chrome.runtime.sendMessage({indieKeys:row?.id||'scan'}))toast(t('claimNowButtonBusy'));
+ }catch{toast(t('unavailable'))}
+ finally{await render()}
+}
+$('#ig-scan').onclick=e=>requestIndieKeys(e.currentTarget);
+$('#ig-alerts').onclick=async()=>{
+ try{if(!await changeControl('notify',true))toast(t('access'))}
+ catch{toast(t('unavailable'))}
+ finally{await render()}
+};
+function renderIndieKeys(prefs,busy){
+ const active=prefs.enabled.includes('IndieGala');
+ const locked=active&&(prefs.wheel||prefs.indieKeys)&&prefs.indieLocked;
+ $('#indie-alert').hidden=!locked;
+ $('#ig-alerts').hidden=!!prefs.notify;
+ $('#ig-library').hidden=!prefs.indieKeys||!active;
+ const info=$('#ig-results'),list=$('#ig-rows');
+ info.replaceChildren();list.replaceChildren();
+ if(!active||!prefs.indieKeys)return;
+ const scanning=busy&&prefs.scanStep?.keys;
+ $('#ig-scan').disabled=!!busy;
+ $('#ig-scan').textContent=t(scanning?'claimNowButtonBusy':'igScan');
+ if(scanning)return;
+ const data=prefs.indieLibrary;
+ if(locked){el(info,'small',t('igLocked'),'warn');return}
+ if(!data||data.status==='locked')return;
+ if(!['ok','partial'].includes(data.status)){
+  const key={login:'loginLogIn',permission:'access'}[data.status]||'healthNetwork';
+  el(info,'small',t(key),'warn');return;
+ }
+ const sources={bundle:'Bundles',store:t('igStore'),gameplay:'Gameplay',giveaways:'Giveaways'};
+ el(info,'b',date(data.time)+' · '+time(data.time));
+ const sourcesList=el(info,'div','','ig-sources');
+ for(const [key,label] of Object.entries(sources)){
+  const count=data.rows.filter(row=>row.source===key).length;
+  const partial=data.missing.includes(key);
+  el(sourcesList,'span',label+' · '+(partial&&!count?t('unavailable'):formatNumber(count)+(partial?'+':'')),partial?'warn':'');
+ }
+ if(data.status==='partial')el(info,'small',t('igPartial'),'warn');
+ else if(!data.rows.length)el(info,'small',t('igNone'));
+ const states={hidden:'igHidden',shown:'igShown',review:'healthAction',activated:'igActivated',owned:'gameInLibrary',
+  retry:'pendingReasonSteamUnfinished',used:'igUsed'};
+ for(const row of data.rows){
+  const entry=el(list,'div','','ig-key'),detail=el(entry,'div');
+  el(detail,'b',row.title||'Steam');
+  el(detail,'small',sources[row.source]+' · '+t(states[row.state]||'healthAction'));
+  if(['hidden','shown','retry'].includes(row.state)){
+   const button=el(entry,'button',t(row.state==='retry'?'healthRetry':'pendingActivate'));
+   button.disabled=!!busy||!prefs.enabled.includes('Steam');
+   button.onclick=()=>requestIndieKeys(button,row);
+  }
+ }
 }
 function safeLink(parent,title,url){
  if(!storeOf(url))return el(parent,'b',title);

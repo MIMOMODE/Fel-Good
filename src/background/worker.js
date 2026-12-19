@@ -1,5 +1,5 @@
 // Fel Good • GPL-3.0
-importScripts('../config.js','../claims.js','../popup/messages.js','verification.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','allkeyshop.js','access.js','../update-folder.js','../popup/updates.js','archive.js','release-installer.js');
+importScripts('../config.js','../claims.js','../popup/messages.js','verification.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','indie-keys.js','allkeyshop.js','access.js','../update-folder.js','../popup/updates.js','archive.js','release-installer.js');
 const local=chrome.storage.local;
 const shops=stores;
 let runId=0,stopping=false,currentShop=null,currentWheel=null,stepController;
@@ -679,11 +679,11 @@ function track(job){
  job.then(done,done);
  return job;
 }
-function check(force=false,listOnly=false,only=null,wheelOnly=false,offer=null){
+function check(force=false,listOnly=false,only=null,wheelOnly=false,offer=null,keyRequest=null){
  if(resetting||installing)return Promise.resolve();
- return track(runScan(force,listOnly,only,wheelOnly,offer));
+ return track(runScan(force,listOnly,only,wheelOnly,offer,keyRequest));
 }
-async function runScan(force,listOnly,only,wheelOnly,offer){
+async function runScan(force,listOnly,only,wheelOnly,offer,keyRequest){
  if(busy)return;
  busy=true;
  const started=Date.now();
@@ -696,29 +696,32 @@ async function runScan(force,listOnly,only,wheelOnly,offer){
   const prefs=await setting();
   const selection=only&&!wheelOnly?{shop:only,offer}:null;
   const active=prefs.enabled.filter(s=>!only||only===s);
-  const hints=stopping||listOnly||wheelOnly||!active.length?[]:await sources(active,force,!selection).catch(()=>[]);
-  const queue=wheelOnly?[]:shops.filter(s=>active.includes(s));
+  const hints=stopping||listOnly||wheelOnly||keyRequest||!active.length?[]:await sources(active,force,!selection).catch(()=>[]);
+  const queue=wheelOnly||keyRequest?[]:shops.filter(s=>active.includes(s));
   const steps=queue.map(shop=>({shop}));
   if(!listOnly&&!selection){
    if(prefs.wheel&&active.includes('IndieGala'))steps.push({shop:'IndieGala',wheel:'wheel'});
    if(prefs.aksSpin&&(!only||only==='Allkeyshop'))steps.push({shop:'Allkeyshop',wheel:'aksSpin'});
   }
+  if(!listOnly&&!wheelOnly&&(!selection||keyRequest)&&prefs.indieKeys&&active.includes('IndieGala'))
+   steps.push({shop:'IndieGala',keys:true});
   const states=[];
   let index=0;
   for(const [position,step] of steps.entries()){
    const settings=await setting();
    if(stopping)break;
-   const selected=s=>(s.shop==='Allkeyshop'||settings.enabled.includes(s.shop))&&(!s.wheel||settings[s.wheel]);
+   const selected=s=>(s.shop==='Allkeyshop'||settings.enabled.includes(s.shop))&&(!s.wheel||settings[s.wheel])&&(!s.keys||settings.indieKeys);
    if(!selected(step))continue;
    const {shop,wheel}=step;
    currentShop=shop;
-   currentWheel=wheel;
+   currentWheel=step.keys?'indieKeys':wheel;
    stepController=new AbortController();
    const remaining=steps.slice(position).filter(selected);
-   await local.set({scanStep:{shop,wheelOnly:!!wheel,offer,index,total:index+remaining.length,time:Date.now()}});
+   await local.set({scanStep:{shop,wheelOnly:!!wheel,...(step.keys?{keys:true}:{}),offer,index,total:index+remaining.length,time:Date.now()}});
    index++;
    try{
-    if(wheel==='wheel')await checkWheel();
+    if(step.keys)await checkIndieKeys(keyRequest);
+    else if(wheel==='wheel')await checkWheel();
     else if(wheel==='aksSpin')await checkAllkeyshop();
     else{
      if(!listOnly&&!selection&&shop==='Prime Gaming'&&await enabled(shop)&&await chrome.permissions.contains(accessFor(shop)))await retryCodes();
@@ -728,7 +731,9 @@ async function runScan(force,listOnly,only,wheelOnly,offer){
      }
     }
    }catch(error){
-    if(wheel==='wheel')await wheelStatus('unknown');
+    if(step.keys){
+     if(!interrupted())await local.set({indieLibrary:{status:'unavailable',rows:[],missing:[],time:Date.now()}});
+    }else if(wheel==='wheel')await wheelStatus('unknown');
     else if(wheel==='aksSpin')await saveRewardsStatus('unknown',Date.now());
     else{
      const changed=['StoreChangedError','SyntaxError'].includes(error?.name);
@@ -737,7 +742,7 @@ async function runScan(force,listOnly,only,wheelOnly,offer){
      if(state)states.push(state);
     }
    }
-   if(interrupted()&&!wheel){
+   if(interrupted()&&!wheel&&!step.keys){
     await local.set({[shop]:{text:stopping?'Collecte annulée':'Vérification ignorée',time:Date.now()}});
    }
    currentShop=null;currentWheel=null;
@@ -774,11 +779,13 @@ async function notifyResults(started,states,prefs){
  await chrome.notifications.create('fel-good',{type:'basic',title:'Fel Good',iconUrl:chrome.runtime.getURL('assets/icone.png'),message});
 }
 chrome.notifications?.onClicked?.addListener(id=>{
+ if(id==='indie-unlock')void chrome.tabs.create({url:giftLibrary});
  if(id==='fel-good')void chrome.tabs.create({url:chrome.runtime.getURL('src/popup/panel.html')});
 });
 async function updateBadge(){
  const data=await local.get(null);
- const warning=(data.wheel&&data.wheelIssue&&data.enabled?.includes('IndieGala'))||Object.keys(data).some(k=>k.startsWith('attente:'))||(data.enabled??defaults.enabled).some(s=>{
+ const warning=(data.enabled?.includes('IndieGala')&&(data.wheel&&data.wheelIssue||(data.wheel||data.indieKeys)&&data.indieLocked||
+  data.indieKeys&&data.indieLibrary?.rows?.some(r=>r.state==='retry')))||Object.keys(data).some(k=>k.startsWith('attente:'))||(data.enabled??defaults.enabled).some(s=>{
   const text=data[s]?.text;
   const connected=currentSession(data,s);
   if(typeof connected==='boolean'){
@@ -948,6 +955,12 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   resetData().then(reply,()=>reply(false));return true;
  }
  if(resetting){reply(false);return}
+ if(m?.indieKeys!==undefined){
+  if(s.url?.split('#')[0]!==chrome.runtime.getURL('src/popup/panel.html')||busy||
+     typeof m.indieKeys!=='string'||!/^(scan|[a-f0-9]{32})$/.test(m.indieKeys)){reply(false);return}
+  void check(true,false,'IndieGala',false,null,m.indieKeys);
+  reply(true);return;
+ }
  if(m==='aks-observed'||m?.aksObserved===true){
   track(markObservedSpin(s,m?.label)).then(reply,()=>reply(false));return true;
  }
@@ -1006,8 +1019,13 @@ chrome.storage.local.onChanged.addListener(c=>{
   void chrome.alarms.clear('epic-retry');
  }
  if(currentWheel&&c[currentWheel]&&!c[currentWheel].newValue)stepController.abort();
+ if(currentWheel==='indieKeys'&&(c.indieAuto?.newValue===false||c.enabled?.oldValue?.includes('Steam')&&
+    !(c.enabled.newValue??defaults.enabled).includes('Steam')))stepController.abort();
  if(currentShop&&currentShop!=='Allkeyshop'&&c.enabled&&!(c.enabled.newValue??defaults.enabled).includes(currentShop))stepController.abort();
- if(!busy&&(c.wheel||c.wheelIssue||stores.some(shop=>c[sessionKey(shop)])||c.enabled||Object.keys(c).some(k=>k.startsWith('attente:'))))void updateBadge();
+ if(!busy&&(c.wheel||c.wheelIssue||c.indieLocked||c.indieKeys||c.indieLibrary||stores.some(shop=>c[sessionKey(shop)])||c.enabled||Object.keys(c).some(k=>k.startsWith('attente:'))))void updateBadge();
+ if(c.notify?.newValue||c.enabled||c.wheel||c.indieKeys)void track(local.get({...defaults,indieLocked:false}).then(p=>{
+  if(p.indieLocked)return setIndieLock(p.enabled.includes('IndieGala')&&(p.wheel||p.indieKeys));
+ }));
  if(c.autoClaim?.newValue===false)void local.remove('firstAt');
  else if(c.enabled||c.aksSpin)void setting().then(s=>{if(!s.aksSpin&&!s.enabled.length)return local.remove('firstAt')});
  if(c.hours||c.enabled||c.aksSpin||c.dailyHour||c.autoClaim)void schedule().then(plan=>{if(plan.overdue)return automaticCheck()});
@@ -1173,6 +1191,14 @@ async function retryCodes(only=null,target=null){
 async function observeStore(tab){
  const shop=storeOf(tab.url);
  if(!shop||!await enabled(shop))return;
+ if(shop==='IndieGala'&&tab.url.split(/[?#]/)[0].replace(/\/$/,'')===giftLibrary){
+  const prefs=await setting();
+  if((prefs.wheel||prefs.indieKeys)&&await chrome.permissions.contains(accessFor('Wheel'))){
+   const [r]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:indieLockState});
+   await setIndieLock(r?.result);
+  }
+  return;
+ }
  if(optional[shop]&&!await chrome.permissions.contains(accessFor(shop)))return;
  const started=Date.now();
  if(shop==='GOG'){
@@ -1203,7 +1229,7 @@ chrome.tabs.onUpdated?.addListener((id,change,tab)=>{
  if(isRewardsPage(tab.url))void track(observeRewards(tab)).catch(()=>{});
  else{
   const shop=storeOf(tab.url);
-  if(shop&&(tab.active||shop==='Epic Games'))void track(observeStore(tab)).catch(()=>{});
+  if(shop&&(tab.active||shop==='Epic Games'||shop==='IndieGala'&&tab.url.startsWith(giftLibrary)))void track(observeStore(tab)).catch(()=>{});
  }
 });
 

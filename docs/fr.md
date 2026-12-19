@@ -75,6 +75,14 @@ Une boutique peut demander une vérification. Terminez-la sur son site. Si un co
 
 Les codes sont souvent à usage unique. Vérifiez le compte connecté avant d’autoriser leur activation. Pour les clés gagnées sur IndieGala, l’activation automatique inclut l’acceptation de l’accord Steam. Prime Gaming exige un abonnement existant. Microsoft sert uniquement à activer certains codes Prime.
 
+## Chercher ses clés Steam sur IndieGala
+
+Activez IndieGala dans **Collecte**, puis la recherche de clés dans **Paramètres → IndieGala**. **Vérifier les clés** consulte la [bibliothèque IndieGala](https://www.indiegala.com/library) sans révéler ni activer de clé. Les collectes complètes vérifient aussi les bundles, les commandes de la boutique, les cadeaux Gameplay et les tirages déjà gagnés. Fel Good ne participe à aucun tirage et ne dépense aucun GalaSilver.
+
+Vérifiez le compte Steam connecté avant de cliquer sur **Activer**. Révéler une clé peut empêcher de l’offrir. L’activation automatique des clés masquées est une option séparée, désactivée par défaut. Elle inclut l’acceptation de l’accord Steam. Les clés déjà révélées demandent une confirmation individuelle. Seule la réponse de Steam confirme une activation.
+
+Une rubrique inaccessible est signalée comme indisponible. Si la bibliothèque est verrouillée, cliquez sur l’alerte de **Collecte** ou sur la notification de bureau, déverrouillez la page chez IndieGala, puis relancez la vérification. Fel Good ne demande jamais votre code de déverrouillage.
+
 ## Utiliser les roues
 
 Dans **Collecte**, les roues apparaissent sous les jeux. **Tout récupérer** et les passages programmés vérifient les deux sections. Dans **Historique**, les tours apparaissent sous les jeux récupérés. Le diagnostic distingue aussi les deux activités. « IndieGala ok » dans la partie jeux indique uniquement que la vérification de la boutique s’est terminée sans alerte.
