@@ -11,6 +11,7 @@ Use a separate browser profile for development. The first automatic claim is sch
 | `src/claims.js` | Compact per-store history, migration, duplicate detection and CSV |
 | `src/background/` | Scheduling, scan cancellation, store tabs, optional permissions and discovery |
 | `src/background/itch.js` | itch.io sale validation, free claim controls and ownership checks |
+| `src/background/itch-scan.js` | itch.io collection progress, resumable scans, per-game requests and Radar |
 | `src/background/indie-keys.js` | IndieGala inventory, paginated giveaway recovery and opt-in Steam activation |
 | `src/stores/` | Store-specific page parsing, price checks and redemption steps |
 | `src/popup/` | Collection panel, Radar, settings, translations, diagnostics and release checks |
@@ -44,7 +45,7 @@ Run `node scripts/check-stores.mjs` to check the signed-out Steam search and tag
 
 ## Local candidate
 
-Run `node scripts/build.mjs dist/1.3.1 --stores` from the project root. The Chrome directory is the standard unpacked app. Keep your current profile and directory to test history migration. The two directories ending in `-store` omit the GitHub installer and use browser-managed updates. See the [submission notes](store/README.md). Do not use the submission builds for GitHub downloads.
+Run `node scripts/build.mjs dist/1.3.2 --stores` from the project root. The Chrome directory is the standard unpacked app. Keep your current profile and directory to test history migration. The two directories ending in `-store` omit the GitHub installer and use browser-managed updates. See the [submission notes](store/README.md). Do not use the submission builds for GitHub downloads.
 
 ## Before publishing
 

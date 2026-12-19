@@ -10,7 +10,7 @@ Use **History → Export CSV** to save a copy of the selected game records. Rese
 
 Optional IndieGala library checks store game names, source categories, the last check and per-item activation states in this browser profile. The library list uses hashed references and excludes serials, unlock codes and gift links. For a requested activation, the extension sends the selected key to Steam using the signed-in session. A library check alone does not send keys to Steam.
 
-With itch.io enabled, Fel Good checks the sale listing, the creator’s game page and the signed-in purchases page. It keeps the public game URL in Radar. Private download links and form values stay out of extension storage and reports.
+With itch.io enabled, Fel Good checks sale pages, creator pages and your signed-in purchases. Radar keeps public game URLs. While a check is unfinished, Fel Good saves the current listing, page number, public game IDs and counts in the browser so it can resume and skip duplicates. It clears that progress when the check finishes or is cancelled. Private download links and form values stay out of extension storage and reports.
 
 ## Requests to other services
 

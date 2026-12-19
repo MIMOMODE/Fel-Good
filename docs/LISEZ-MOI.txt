@@ -1,4 +1,4 @@
-Fel Good 1.3.1
+Fel Good 1.3.2
 
 Installation et mise à jour
 
@@ -47,7 +47,9 @@ Lorsqu’une autorisation est nécessaire, acceptez-la une seule fois. Le naviga
 
 Jeux itch.io
 
-Connectez-vous à itch.io. Dans Collecte, activez itch.io et autorisez les pages des créateurs. Fel Good consulte la première page des jeux en promotion et recherche les réductions temporaires de 100 %. Pour choisir un seul jeu, suspendez la collecte automatique et utilisez Radar.
+Connectez-vous à itch.io. Dans Collecte, activez itch.io et autorisez les pages des créateurs. Fel Good parcourt les pages des jeux en promotion et récupère les jeux temporairement offerts à −100 % que vous ne possédez pas. Pour choisir un seul jeu, suspendez la collecte automatique et utilisez Radar.
+
+Le compteur affiche les pages parcourues et les offres trouvées. Si la liste s’arrête avant le total annoncé, Fel Good consulte aussi le tri par date et les catégories, en écartant les doublons. Si itch.io limite les requêtes, la collecte automatique attend avant de reprendre. Le résultat reste partiel si une partie du catalogue est inaccessible.
 
 Fel Good vérifie le prix et votre bibliothèque, passe le don facultatif et cherche le bouton « Claim game ». Il ne télécharge aucun fichier et ne valide aucun paiement. Les offres limitées au téléchargement sont ignorées. Consultez https://itch.io/my-purchases pour vérifier un ajout.
 

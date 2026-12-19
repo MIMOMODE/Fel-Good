@@ -1,24 +1,12 @@
-## Fel Good 1.3.1
+## Fel Good 1.3.2
 
-### Keep free games from itch.io
+### itch.io now checks beyond the first page
 
-Sign in to itch.io and enable it in **Collect**. Allow access to itch.io and its creator pages when the browser asks. Use **Radar** for a single game or include itch.io in your regular checks.
+Enable itch.io in **Collect** and sign in using the same browser profile. Scheduled collections and the store’s **Claim now** button check the pages of [games on sale](https://itch.io/games/on-sale). Fel Good looks for temporary 100% discounts, skips games you own and checks for a confirmed addition to your library. It skips payments, donations and download-only offers.
 
-Fel Good looks for limited-time 100% discounts on the first page of [games on sale](https://itch.io/games/on-sale). It skips donations and download-only offers. It records a game in History once itch.io confirms ownership. No game files are downloaded.
+The counter shows the pages visited and offers found. When the main listing ends early, Fel Good also checks the newest releases and genre listings. It ignores duplicate game IDs and flags incomplete results. If itch.io limits requests, automatic collection pauses and resumes from saved progress.
 
-### Steam keys in your IndieGala library
-
-Enable IndieGala in **Collect** and turn on library checks in **Settings → IndieGala**. **Check keys** looks at bundles, store orders, Gameplay gifts and giveaways already won. The extension never buys tickets or spends GalaSilver. A section that fails to load is marked unavailable.
-
-Choose **Activate** to confirm one key on the signed-in Steam account. A separate switch enables automatic activation of hidden keys during full collections. It starts off, even if you previously enabled activation for wheel prizes. Previously revealed keys require individual confirmation. Activating a key includes accepting the Steam Subscriber Agreement. Revealing a key can prevent you from gifting it.
-
-If **Giveaways won** fails to open, Fel Good tries IndieGala’s paginated view. If both fail, the results stay partial and the next check tries again. An unavailable section has no confirmed count.
-
-### Locked library
-
-A warning in **Collect** opens your IndieGala library. If desktop notifications are enabled, Fel Good sends one alert per lock. Unlock the library directly on IndieGala and run **Check keys** again.
-
-[Steam’s rules](https://store.steampowered.com/agreement/?l=english#4) restrict automation. Turn off Steam in Collect to avoid automated requests.
+Refreshing **Radar** stays read-only. Choose an individual game there to claim just that title.
 
 ### Updating
 

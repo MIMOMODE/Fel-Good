@@ -77,7 +77,9 @@ Les codes sont souvent à usage unique. Vérifiez le compte connecté avant d’
 
 ## Récupérer un jeu sur itch.io
 
-Connectez-vous à itch.io, activez la boutique dans **Collecte** et autorisez l’accès aux pages des créateurs. Fel Good cherche les réductions temporaires de 100 % sur la première page des [jeux en promotion](https://itch.io/games/on-sale). Pour choisir un seul jeu, mettez la collecte automatique en pause et ouvrez **Radar**.
+Connectez-vous à itch.io, activez la boutique dans **Collecte** et autorisez l’accès aux pages des créateurs. Lors des collectes programmées ou au clic sur **Récupérer**, Fel Good parcourt les pages des [jeux en promotion](https://itch.io/games/on-sale) et récupère les jeux à −100 % que vous ne possédez pas encore. Pour choisir un seul jeu, mettez la collecte automatique en pause et ouvrez **Radar**. Actualiser Radar ne déclenche aucun ajout.
+
+Le compteur indique les pages parcourues et les offres trouvées. Si la liste principale s’arrête trop tôt, Fel Good consulte aussi les jeux les plus récents et les catégories proposées par itch.io. Chaque jeu est traité une seule fois. Une vérification partielle signifie qu’une page est restée inaccessible ou que le total annoncé n’a pas pu être confirmé. Si le site limite les requêtes, la collecte automatique reprend après une pause.
 
 Fel Good vérifie le prix et votre [bibliothèque](https://itch.io/my-purchases). Dans un onglet temporaire, il passe l’étape du don et utilise **Claim game**. Il ne télécharge aucun fichier et n’envoie aucun formulaire de paiement. Une offre limitée au téléchargement est ignorée. L’historique affiche le jeu après confirmation de l’ajout par itch.io.
 

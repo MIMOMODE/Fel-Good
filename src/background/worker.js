@@ -1,5 +1,5 @@
 // Fel Good • GPL-3.0
-importScripts('../config.js','../claims.js','../popup/messages.js','verification.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','indie-keys.js','itch.js','allkeyshop.js','access.js','../update-folder.js','../popup/updates.js','archive.js','release-installer.js');
+importScripts('../config.js','../claims.js','../popup/messages.js','verification.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','indie-keys.js','itch.js','itch-scan.js','allkeyshop.js','access.js','../update-folder.js','../popup/updates.js','archive.js','release-installer.js');
 const local=chrome.storage.local;
 const shops=stores;
 let runId=0,stopping=false,currentShop=null,currentWheel=null,stepController;
@@ -292,7 +292,7 @@ async function discover(shop,hints=[]){
 async function claim(shop,game,library){
  if(!await eligible(shop,game))return 'blocked';
  if(game.owned)return 'owned';
- if(shop==='itch.io')return claimItch(game);
+ if(shop==='itch.io')return claimItch(game,library);
  const direct=await directClaim(shop,game,library);
  if(direct!=='fallback')return direct;
  if(game.dlc||!await eligible(shop,game))return 'blocked';
@@ -397,11 +397,12 @@ function displayTitle(g){return g.mobile?g.title+(g.mobile==='ios'?' (iOS)':' (A
 async function saveCatalog(shop,games){
  if(interrupted())return;
  const available=games.catalog&&new Set(games.map(claimKey));
- const rows=(games.catalog||games).slice(0,250).map(g=>({
+ const rows=(games.catalog||games).slice(0,shop==='itch.io'?undefined:250).map(g=>({
   key:g.key,title:g.title,shop,img:coverURL(g.img),url:g.link||g.url,end:g.end||null,start:g.start||null,
   ...(g.bundle?{bundle:true}:{}),...(g.sale?{sale:true}:{}),...(available&&!available.has(claimKey(g))?{unavailable:true}:{}),
   ...(g.dlc?{dlc:true,baseMissing:!!g.baseMissing}:{}),...(g.libraryUnknown?{libraryUnknown:true}:{}),
   ...(g.regionBlocked?{regionBlocked:true}:{}),
+  ...(shop==='itch.io'?{sourcePage:g.sourcePage,sourceIndex:g.sourceIndex}:{}),
   upcoming:!!g.upcoming,mobile:g.mobile||null,owned:!!g.owned,kind:g.kind||null,score:g.score,filtered:g.filtered||false
  }));
  await local.set({['catalog:'+shop]:{time:Date.now(),rows,failures:games.failures||[],...(shop==='Epic Games'?{country:games.country||null}:{})}});
@@ -460,7 +461,7 @@ async function claimAttempts(shop,manual){
   async finish(g,outcome){
    const k=id(g);
    if(!active[k])return;
-   if(['owned','claimed','missing-base','login','steamPageRead','steamLibraryUnknown'].includes(outcome)||outcome?.redeem)delete active[k];
+   if(['owned','claimed','missing-base','login','steamPageRead','steamLibraryUnknown','not-sent'].includes(outcome)||outcome?.redeem)delete active[k];
    else if(epic&&outcome==='region')active[k]={reason:outcome,end:g.end||0,until:g.end||Date.now()+day};
    else if(epic&&outcome==='button'&&g.end>Date.now()+30*60000&&g.end<=Date.now()+2*day){
     // Only retry before Get. Leave uncertain orders, login and challenges to the user.
@@ -523,6 +524,7 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
  if(optional[shop]&&!await chrome.permissions.contains(accessFor(shop)))return noAccess();
  if(shop==='Microsoft'){await verifyStoreHeader(shop);return}
  if(!listOnly)await progress('Recherche en cours…');
+ if(shop==='itch.io')return scanItch(force,listOnly,offer);
  if(windowsOnly)await retryCodes(null,'Microsoft');
  const games=await discover(shop,hints);
  if(games==='no-prime'){
@@ -543,11 +545,10 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
  await saveCatalog(shop,games);
  if(games.countryMissing)return report('Pays de la boutique à vérifier',scanHealth('eligibility','region','action'));
  if(listOnly)return;
- if(shop==='itch.io'&&games.signed===false)return signedOut();
  if(library===false)return signedOut();
  if(library===null)return noLibrary();
  if(!games.length){
-  if((shop==='Steam'||shop==='itch.io')&&games.failures?.length)return report('Accès impossible · nouvel essai prévu',scanHealth('discovery','incomplete','network',games.http));
+  if(shop==='Steam'&&games.failures?.length)return report('Accès impossible · nouvel essai prévu',scanHealth('discovery','incomplete','network',games.http));
   if(shop==='Steam'&&library===undefined&&currentSession(await local.get('steamSession'),shop)===false){
    const started=Date.now();
    const signed=await checkSteamSession(scanTimeout(7500));
@@ -900,6 +901,7 @@ chrome.runtime.onInstalled.addListener(async({reason})=>{
  else if(plan.active&&plan.overdue)await automaticCheck();
 });
 chrome.alarms.onAlarm.addListener(async alarm=>{
+ if(alarm.name==='itch-resume')return resumeItch();
  if(alarm.name==='epic-retry'){
   if(resetting)return;
   const key='attempts:Epic Games';
@@ -934,6 +936,7 @@ async function resetData(){
   await chrome.alarms.clear('premiereConnexion');
   await chrome.alarms.clear('prise');
   await chrome.alarms.clear('epic-retry');
+  await chrome.alarms.clear('itch-resume');
   await chrome.alarms.clear('offline');
   if(typeof updateFolder==='function')await updateFolder(null).catch(()=>{});
   await chrome.storage.session.clear();
@@ -1020,6 +1023,10 @@ chrome.storage.local.onChanged.addListener(c=>{
   void chrome.storage.session?.remove('confirmed:Epic Games');
   void local.remove('attempts:Epic Games');
   void chrome.alarms.clear('epic-retry');
+ }
+ if(c.autoClaim?.newValue===false||c.enabled?.oldValue?.includes('itch.io')&&!c.enabled.newValue?.includes('itch.io')){
+  void chrome.alarms.clear?.('itch-resume');
+  void local.remove(c.enabled?['itchWalk','itchRadar']:['itchWalk']);
  }
  if(currentWheel&&c[currentWheel]&&!c[currentWheel].newValue)stepController.abort();
  if(currentWheel==='indieKeys'&&(c.indieAuto?.newValue===false||c.enabled?.oldValue?.includes('Steam')&&

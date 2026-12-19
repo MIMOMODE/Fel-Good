@@ -108,7 +108,9 @@ Some Android and iOS releases appear on Epic’s free games shelf without an end
 
 ## Keeping an itch.io game
 
-Sign in to itch.io, switch it on in **Collect** and allow access to itch.io and its creator pages. Fel Good checks the first page of [games on sale](https://itch.io/games/on-sale) for 100% discounts with an end date. To pick just one game, pause automatic collection and use **Radar**.
+Sign in to itch.io, switch it on in **Collect** and allow access to itch.io and its creator pages. Scheduled checks and **Claim now** on the itch.io card follow the pages of [games on sale](https://itch.io/games/on-sale). Each eligible 100% discount with an end date is checked against your library. To pick just one game, pause automatic collection and use **Radar**. Refreshing Radar alone never claims games.
+
+Large sales can take a while. The counter shows pages visited and offers found. If the main listing ends early, Fel Good checks the newest games and the genre filters linked from the store. Games found in several lists are processed once. An incomplete catalogue means the advertised total could not be verified or a page was unavailable. When itch.io limits requests, automatic collection waits before resuming. You can cancel a running check at any time.
 
 Fel Good checks the price and your [itch.io library](https://itch.io/my-purchases) before opening a temporary tab. It skips the optional donation and looks for **Claim game**. It never downloads files or submits the payment form. Download-only offers, paid games and bundles are skipped. An unfamiliar page or different button wording can leave an offer unconfirmed. **History** records a new game only after itch.io confirms ownership.
 

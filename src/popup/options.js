@@ -133,6 +133,7 @@ function renderEpicMarket(data,active,busy){
  select.disabled=!!busy||!active.includes('Epic Games');
 }
 function localizedStatus(text){
+ if(text==='Vérification partielle · itch.io')return t('itchIncomplete');
  if(language==='fr')return text;
  if(text==='Session à vérifier')return t('sessionUnknown');
  const mixed=text.match(/^(\d+ à vérifier en boutique) · (.+)$/);
@@ -191,6 +192,7 @@ async function renderControls(data,alarm,busy,active,id){
   const problems=input.checked&&(changed||deferred||status.className==='warn'||data[shop]?.issues?.length||/Abonnement/.test(status.textContent));
   const retryTime=deferred&&new Date(retryAt).toLocaleString(displayLocale(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   status.textContent=changed?t('healthChanged'):deferred?t('claimDeferred',{TIME:retryTime}):localizedStatus(status.textContent);
+  if(busy&&shop==='itch.io'&&data.scanStep?.itchPage)status.textContent=itchProgress(data.scanStep);
   if(problems){
    status.className='warn';
    status.role='button';status.tabIndex=0;
@@ -356,6 +358,9 @@ function canClaimOffer(g,prefs,now){
  if(g.shop==='Prime Gaming')return activeTargets(prefs).includes(g.kind==='internal'?'AmazonGames':g.kind);
  return true;
 }
+function itchProgress(step){
+ return t('itchProgress',{PAGE:formatNumber(step.itchPage),COUNT:step.itchFound});
+}
 function renderCatalog(data,active,busy){
  const prefs={...defaults,...data};
  const shop=sourcesOnly.includes(data.catalogStore)?data.catalogStore:'';
@@ -374,6 +379,7 @@ function renderCatalog(data,active,busy){
  state.textContent=busy?t('claimNowButtonBusy'):!snapshots.length||now-Math.max(...snapshots.map(c=>c.time))>=36*3600000?t('stale'):
    (!games.length?t(shop?'gamesFilterEmpty':'gamesEmpty'):t('now')+' · '+formatNumber(current.length))+'  ·  '+time(Math.max(...snapshots.map(c=>c.time)));
  if(fails.length)state.textContent+=' · '+t('unavailable')+' '+fails.join(', ');
+ if(busy&&data.scanStep?.itchPage&&(!shop||shop==='itch.io'))state.textContent='itch.io · '+itchProgress(data.scanStep);
  for(const [selector,items] of [['#catalog',current],['#future',future]]){
   const list=$(selector);list.replaceChildren();
   for(const g of items){
