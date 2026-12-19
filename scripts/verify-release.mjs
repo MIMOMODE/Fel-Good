@@ -8,7 +8,7 @@ export async function checkReceipt(receipt){
  const {version}=JSON.parse(read('manifest.json'));
  const {claimFingerprint}=vm.runInNewContext(read('src/background/verification.js')+'\n;({claimFingerprint})',{crypto,TextEncoder});
  const [build,store,fingerprint,...rest]=receipt.trim().split(' ');
- return !rest.length&&build===version&&['steam','epic','indiegala','gog','prime'].includes(store)&&fingerprint===await claimFingerprint(read);
+ return !rest.length&&build===version&&['steam','epic','indiegala','gog','prime','itch'].includes(store)&&fingerprint===await claimFingerprint(read);
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const receipt=execFileSync('git',['log','-1','--format=%(trailers:key=Verified-Claim,valueonly)'],{encoding:'utf8'});

@@ -1,5 +1,5 @@
 // Fel Good • GPL-3.0
-importScripts('../config.js','../claims.js','../popup/messages.js','verification.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','indie-keys.js','allkeyshop.js','access.js','../update-folder.js','../popup/updates.js','archive.js','release-installer.js');
+importScripts('../config.js','../claims.js','../popup/messages.js','verification.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','indie-keys.js','itch.js','allkeyshop.js','access.js','../update-folder.js','../popup/updates.js','archive.js','release-installer.js');
 const local=chrome.storage.local;
 const shops=stores;
 let runId=0,stopping=false,currentShop=null,currentWheel=null,stepController;
@@ -227,6 +227,7 @@ async function background(url,task){
  }
 }
 async function discover(shop,hints=[]){
+ if(shop==='itch.io')return itchOffers();
  if(shop==='IndieGala'){
   try{
    const html=await (await storeFetch(INDIEGALA_FREEBIES_URL)).text();
@@ -291,6 +292,7 @@ async function discover(shop,hints=[]){
 async function claim(shop,game,library){
  if(!await eligible(shop,game))return 'blocked';
  if(game.owned)return 'owned';
+ if(shop==='itch.io')return claimItch(game);
  const direct=await directClaim(shop,game,library);
  if(direct!=='fallback')return direct;
  if(game.dlc||!await eligible(shop,game))return 'blocked';
@@ -421,7 +423,7 @@ async function eligible(shop,g){
 }
 // These stores do not include ownership in their public listings. Reuse only
 // confirmed claims in this profile, until a sign-out or store switch is seen.
-const usesClaimHistory=shop=>shop==='Epic Games'||shop==='IndieGala';
+const usesClaimHistory=shop=>shop==='Epic Games'||shop==='IndieGala'||shop==='itch.io';
 const offerVariant=g=>g.mobile||(g.bundle?'bundle':'');
 const offerId=g=>offerVariant(g)?offerVariant(g)+':'+g.key:g.key;
 async function markPreviousClaims(shop,games){
@@ -541,10 +543,11 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
  await saveCatalog(shop,games);
  if(games.countryMissing)return report('Pays de la boutique à vérifier',scanHealth('eligibility','region','action'));
  if(listOnly)return;
+ if(shop==='itch.io'&&games.signed===false)return signedOut();
  if(library===false)return signedOut();
  if(library===null)return noLibrary();
  if(!games.length){
-  if(shop==='Steam'&&games.failures?.length)return report('Accès impossible · nouvel essai prévu',scanHealth('discovery','incomplete','network',games.http));
+  if((shop==='Steam'||shop==='itch.io')&&games.failures?.length)return report('Accès impossible · nouvel essai prévu',scanHealth('discovery','incomplete','network',games.http));
   if(shop==='Steam'&&library===undefined&&currentSession(await local.get('steamSession'),shop)===false){
    const started=Date.now();
    const signed=await checkSteamSession(scanTimeout(7500));

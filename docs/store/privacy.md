@@ -10,6 +10,8 @@ Use **History → Export CSV** to save a copy of the selected game records. Rese
 
 Optional IndieGala library checks store game names, source categories, the last check and per-item activation states in this browser profile. The library list uses hashed references and excludes serials, unlock codes and gift links. For a requested activation, the extension sends the selected key to Steam using the signed-in session. A library check alone does not send keys to Steam.
 
+With itch.io enabled, Fel Good checks the sale listing, the creator’s game page and the signed-in purchases page. It keeps the public game URL in Radar. Private download links and form values stay out of extension storage and reports.
+
 ## Requests to other services
 
 Enabled stores receive normal web requests, including the browser session information needed to check sign-in, read ownership and complete an eligible claim. Fel Good uses store pages, offer identifiers, license forms and responses for these actions. Epic receives the market country used to look up offers. The extension remembers the last two-letter country code confirmed by the signed-in Epic store in local browser storage. Before that first confirmation it can estimate a country from the time zone. No separate location service is used.

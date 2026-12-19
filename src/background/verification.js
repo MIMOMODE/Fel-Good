@@ -3,7 +3,7 @@
 const verificationFiles=['manifest.json','src/config.js','src/claims.js','src/epic-region.js',
  'src/stores/engine.js','src/stores/stores.js','src/stores/extras.js','src/background/discovery.js',
  'src/background/silent.js','src/background/worker.js','src/background/verification.js',
- 'src/background/wheel.js','src/background/indie-keys.js','src/background/allkeyshop.js','src/background/access.js'];
+ 'src/background/wheel.js','src/background/indie-keys.js','src/background/itch.js','src/background/allkeyshop.js','src/background/access.js'];
 async function claimFingerprint(read){
  const parts=await Promise.all(verificationFiles.map(async path=>{
   const text=await read(path);
@@ -14,7 +14,7 @@ async function claimFingerprint(read){
 }
 async function recordVerification(shop){
  const version=chrome.runtime.getManifest().version;
- const kind=({'Steam':'steam','Epic Games':'epic','IndieGala':'indiegala','GOG':'gog','Prime Gaming':'prime'})[shop];
+ const kind=({'Steam':'steam','Epic Games':'epic','IndieGala':'indiegala','GOG':'gog','Prime Gaming':'prime','itch.io':'itch'})[shop];
  if(!kind)return;
  const fingerprint=await claimFingerprint(async path=>{
   const response=await fetch(chrome.runtime.getURL(path),{cache:'no-store'});

@@ -65,6 +65,9 @@ async function readSmall(url,init={},xml=false,read=fetch){
  const credentials=url==='https://store.epicgames.com/graphql'?'include':'omit';
  const options={...init,credentials,redirect:'error',referrerPolicy:'no-referrer'};
  const r=await read(url,{...options,signal:scanTimeout(6500)});
+ return readLimitedBody(r,limit,xml);
+}
+async function readLimitedBody(r,limit,xml){
  if(!r.ok||Number(r.headers?.get('content-length'))>limit)throw Error('Feed unavailable');
  if(!r.body?.getReader)return xml?r.text():r.json();
  const reader=r.body.getReader(),decoder=new TextDecoder();

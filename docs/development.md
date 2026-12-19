@@ -10,6 +10,8 @@ Use a separate browser profile for development. The first automatic claim is sch
 | `src/config.js` | Shared defaults, store URLs, permissions and account state |
 | `src/claims.js` | Compact per-store history, migration, duplicate detection and CSV |
 | `src/background/` | Scheduling, scan cancellation, store tabs, optional permissions and discovery |
+| `src/background/itch.js` | itch.io sale validation, free claim controls and ownership checks |
+| `src/background/indie-keys.js` | IndieGala inventory, paginated giveaway recovery and opt-in Steam activation |
 | `src/stores/` | Store-specific page parsing, price checks and redemption steps |
 | `src/popup/` | Collection panel, Radar, settings, translations, diagnostics and release checks |
 | `assets/` | Extension icon and original interface artwork |

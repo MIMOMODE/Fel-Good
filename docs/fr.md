@@ -75,7 +75,15 @@ Une boutique peut demander une vérification. Terminez-la sur son site. Si un co
 
 Les codes sont souvent à usage unique. Vérifiez le compte connecté avant d’autoriser leur activation. Pour les clés gagnées sur IndieGala, l’activation automatique inclut l’acceptation de l’accord Steam. Prime Gaming exige un abonnement existant. Microsoft sert uniquement à activer certains codes Prime.
 
+## Récupérer un jeu sur itch.io
+
+Connectez-vous à itch.io, activez la boutique dans **Collecte** et autorisez l’accès aux pages des créateurs. Fel Good cherche les réductions temporaires de 100 % sur la première page des [jeux en promotion](https://itch.io/games/on-sale). Pour choisir un seul jeu, mettez la collecte automatique en pause et ouvrez **Radar**.
+
+Fel Good vérifie le prix et votre [bibliothèque](https://itch.io/my-purchases). Dans un onglet temporaire, il passe l’étape du don et utilise **Claim game**. Il ne télécharge aucun fichier et n’envoie aucun formulaire de paiement. Une offre limitée au téléchargement est ignorée. L’historique affiche le jeu après confirmation de l’ajout par itch.io.
+
 ## Chercher ses clés Steam sur IndieGala
+
+Si l’onglet des tirages gagnés ne charge pas, Fel Good consulte aussi la version paginée. Si le serveur IndieGala échoue à nouveau, le compteur reste indisponible et les autres rubriques restent visibles. La prochaine vérification réessaiera.
 
 Activez IndieGala dans **Collecte**, puis la recherche de clés dans **Paramètres → IndieGala**. **Vérifier les clés** consulte la [bibliothèque IndieGala](https://www.indiegala.com/library) sans révéler ni activer de clé. Les collectes complètes vérifient aussi les bundles, les commandes de la boutique, les cadeaux Gameplay et les tirages déjà gagnés. Fel Good ne participe à aucun tirage et ne dépense aucun GalaSilver.
 

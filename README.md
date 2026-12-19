@@ -60,6 +60,7 @@ The screenshots use sample games and sign-in states. **History** records confirm
 | IndieGala | Freebies, an optional daily wheel spin and a separate check for Steam keys in your library. |
 | Prime Gaming | Offers available with an existing Prime membership. Choose destinations in Settings. Some offers need linked accounts. |
 | Microsoft | Microsoft codes from Prime Gaming. Enable both switches in Collect. |
+| itch.io | Limited-time 100% discounts that add a game to your signed-in library. |
 
 Check which account is active before enabling automatic code redemption. Some codes can be used only once. Legacy Games uses the email address you enter in Settings. Leave it empty to handle that step yourself.
 
@@ -89,7 +90,7 @@ Turn on **Settings → Steam → Claim free DLC** to include add-ons in manual a
 
 When Steam returns offers, Fel Good checks their app IDs against your current library before looking up ratings or opening product tabs. If the library is unavailable, it skips those offers until the next check. The full library stays in memory during the scan.
 
-Epic Games and IndieGala use confirmed claims saved in this browser profile. If you switch accounts without signing out, turn the store off and back on in **Collect** to recheck its offers. This keeps your history.
+Epic Games, IndieGala and itch.io use confirmed claims saved in this browser profile. If you switch accounts without signing out, turn the store off and back on in **Collect** to recheck its offers. This keeps your history.
 
 ## Epic Games store country
 
@@ -105,13 +106,21 @@ The same country applies to weekly giveaways, limited-time discounts and mobile 
 
 Some Android and iOS releases appear on Epic’s free games shelf without an end date. Fel Good checks the live offer again before a claim. It requires a released game, an active Claim option and an explicit price of zero for these listings. Radar leaves the expiry blank when Epic supplies none.
 
+## Keeping an itch.io game
+
+Sign in to itch.io, switch it on in **Collect** and allow access to itch.io and its creator pages. Fel Good checks the first page of [games on sale](https://itch.io/games/on-sale) for 100% discounts with an end date. To pick just one game, pause automatic collection and use **Radar**.
+
+Fel Good checks the price and your [itch.io library](https://itch.io/my-purchases) before opening a temporary tab. It skips the optional donation and looks for **Claim game**. It never downloads files or submits the payment form. Download-only offers, paid games and bundles are skipped. An unfamiliar page or different button wording can leave an offer unconfirmed. **History** records a new game only after itch.io confirms ownership.
+
 ## Steam keys in your IndieGala library
 
 Enable IndieGala in **Collect**, then open **Settings → IndieGala** and enable library checks. **Check keys** reads the signed-in [IndieGala library](https://www.indiegala.com/library) without revealing or activating anything. The same check runs during full collections. It looks in Bundles, Store, Gameplay gifts and Giveaways won. It never enters a draw, buys tickets or spends GalaSilver. Showcase games are separate from Steam keys.
 
 **Activate** asks for confirmation for a single key. Verify the signed-in Steam account first. Revealing a key can make it ineligible for gifting. Automatic activation during full collections has a separate switch, off by default. It covers hidden keys only and includes accepting the Steam Subscriber Agreement. Previously revealed keys require individual confirmation. Fel Good checks ownership when an app ID is available. Only Steam can confirm an activation.
 
-If a section is unavailable, the counts are partial. A locked library shows a link in **Collect**. With desktop notifications enabled, click the alert to open IndieGala, unlock the library yourself, then run **Check keys** again. Fel Good does not request or submit an unlock code.
+If **Giveaways won** fails to load, Fel Good checks the paginated view. If IndieGala still returns an error, the other sections remain visible and the missing count is marked unavailable until a later check succeeds.
+
+A locked library shows a link in **Collect**. With desktop notifications enabled, click the alert to open IndieGala, unlock the library yourself, then run **Check keys** again. Fel Good does not request or submit an unlock code.
 
 ## Daily wheels
 

@@ -46,6 +46,7 @@ option{background:var(--surface);color:var(--ink)}
 .epic{background:#0b0a12}
 .gog{background:linear-gradient(130deg,#b338cc,#69239f);font:bold 12px Arial;letter-spacing:-.8px}
 .indie{background:#cb3853;font-weight:900;font-style:italic}
+.itch{background:#c93745;color:white}
 .prime{background:#043856;font-weight:700;font-size:11px;letter-spacing:-.6px}
 .ms{background:white;border:1px solid #dedce6}
 .windows{width:9px;height:9px;background:#f35325;box-shadow:11px 0 #81bc06,0 11px #05a6f0,11px 11px #ffba08;transform:translate(-5px,-5px)}

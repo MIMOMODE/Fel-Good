@@ -145,6 +145,52 @@ test('the library parser distinguishes empty store tabs from a failed Giveaways 
  assert.equal(result.status,'partial');assert.deepEqual([...result.missing],['giveaways']);
  assert.equal(result.rows.length,0);assert.equal(result.gifts.length,0);
 });
+test('the official paged view can recover a failed won tab and distinguish an outage from zero wins',async()=>{
+ const {c}=setup();
+ c.location=new URL(library);
+ const empty={querySelector:s=>s.includes('no-results')?{}:null,querySelectorAll:()=>[]};
+ const list={querySelector:s=>s.includes('subitem-loading-error')?{}:null,querySelectorAll:()=>[]};
+ const root={querySelector:s=>s==='#giveaways-completed-won'?list:null};
+ const paths=[];
+ let data={status:'server_error'};
+ c.fetch=async(path,opts)=>{
+  paths.push(path);assert.equal(opts.method,'GET');assert.equal(opts.credentials,'same-origin');assert.equal(opts.redirect,'error');
+  return {ok:true,json:async()=>data};
+ };
+ c.document={querySelector(s){
+  if(s.endsWith('-contents'))return {};
+  if(s.endsWith('-tab-giveaways'))return root;
+  return /-tab-(bundle|store|gameplay)$/.test(s)?empty:null;
+ }};
+ c.DOMParser=class {
+  parseFromString(markup,type){
+   assert.equal(type,'text/html');assert.match(markup,/^<!doctype html><template>/);
+   const content=markup.includes('>empty<')?empty:{...empty,querySelectorAll:s=>s.includes('switchGivSectionPage')?[{textContent:'2'}]:[]};
+   return {querySelector:s=>s==='template'?{content}:null};
+  }
+ };
+ let result=await c.inspectIndieKeys(library);
+ const won='/library/giveaways/giveaways-completed/won/';
+ assert.deepEqual(paths,[won+'1']);assert.equal(result.wonError,true);assert.equal(result.status,'partial');
+ data={status:'ok',html:'empty'};
+ result=await c.inspectIndieKeys(library);
+ assert.equal(result.status,'ok');assert.equal(result.wonError,false);assert.equal(result.rows.length,0);
+ data={status:'ok',html:'two pages'};paths.length=0;
+ result=await c.inspectIndieKeys(library);
+ assert.equal(result.status,'ok');assert.deepEqual(paths,[won+'1',won+'2']);
+ list.textContent='Access denied';paths.length=0;
+ assert.equal((await c.inspectIndieKeys(library)).status,'partial');assert.deepEqual(paths,[]);
+});
+test('the won server warning is cleared only after a new readable scan',async()=>{
+ const f=setup({indieAuto:true});
+ f.pages[library]={status:'partial',rows:[],gifts:[],missing:['giveaways'],wonError:true};
+ await f.c.checkIndieKeys('scan');
+ assert.equal(f.db.indieLibrary.wonError,true);assert.deepEqual(f.db.indieLibrary.missing,['giveaways']);
+ f.pages[library]={status:'ok',rows:[w],gifts:[],missing:[]};
+ await f.c.checkIndieKeys('scan');
+ assert(!f.db.indieLibrary.wonError);assert.equal(f.db.indieLibrary.rows.length,1);
+ assert.deepEqual(f.reads,[]);assert.deepEqual(f.registrations,[]);
+});
 test('a library lock raises one private alert per incident, opens the official page and resets after unlock',async()=>{
  const f=setup({notify:true});
  const available=f.pages[library];

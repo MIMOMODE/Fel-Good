@@ -1,8 +1,8 @@
 const script=require('./source.cjs');
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const read=n=>script(n);
-const shops=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft'];
-const urls=['https://store.steampowered.com/','https://store.epicgames.com/fr/','https://www.gog.com/','https://freebies.indiegala.com/','https://luna.amazon.fr/claims/home','https://account.microsoft.com/billing/redeem'];
+const shops=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft','itch.io'];
+const urls=['https://store.steampowered.com/','https://store.epicgames.com/fr/','https://www.gog.com/','https://freebies.indiegala.com/','https://luna.amazon.fr/claims/home','https://account.microsoft.com/billing/redeem','https://itch.io/games/on-sale'];
 const state={enabled:shops,...Object.fromEntries(shops.map(s=>[s,{text:'Connexion requise'}]))};
 const signed=shops.map(()=>true);
 const nodes=new Map();
@@ -19,6 +19,7 @@ function page(i){
   if(i===1&&s==='egs-navigation')return {getAttribute:()=>String(on)};
   if(i===3&&s==='.header-top-user')return {querySelector:()=>on?null:{}};
   if(i===4&&s.includes(on?'user-dropdown-first-name-text':'sign-in-button'))return {};
+  if(i===6&&s.includes(on?'.user_name':'log_in'))return {};
   if(i===5&&s.includes(on?'mectrl_currentAccount_primary':'#i0116'))return {};
   return null;
  }};
@@ -50,7 +51,7 @@ vm.runInContext(read('config')+'\n'+read('claims')+'\n'+read('panel')+'\n;global
   signed[i]=false;await refresh();
   assert.equal(context.view[i].a.textContent,'Connexion ↗',shops[i]);
   assert.equal(context.view[i].status.textContent,'Connexion requise');
-  assert.equal(context.view[(i+1)%6].a.connected,true);
+  assert.equal(context.view[(i+1)%shops.length].a.connected,true);
   signed[i]=true;await refresh();assert.equal(context.view[i].a.connected,true);
  }
  state['Prime Gaming'].text='Abonnement Prime requis';await refresh();
@@ -61,5 +62,5 @@ vm.runInContext(read('config')+'\n'+read('claims')+'\n'+read('panel')+'\n;global
  context.chrome.permissions.contains=async()=>false;await refresh();
  assert.equal(context.view[3].a.connected,false);
  assert.equal(context.view[4].a.connected,false);
- console.log('OK: six stores, independent sign-out, reconnect, stale session, Prime membership, missing access.');
+ console.log('OK: seven stores, independent sign-out, reconnect, stale session, Prime membership, missing access.');
 })();

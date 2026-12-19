@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const shops=stores;
 const numberFor=n=>typeof formatNumber==='function'?formatNumber(n):String(n);
 const textFor=(key,fr)=>typeof t==='function'?t(key):fr;
-const login=['https://store.steampowered.com/login/','https://www.epicgames.com/id/login?lang=fr&redirectUrl=https%3A%2F%2Fstore.epicgames.com%2Ffr%2F','https://www.gog.com/account','https://freebies.indiegala.com/','https://luna.amazon.com/claims/home',redeemURL];
+const login=['https://store.steampowered.com/login/','https://www.epicgames.com/id/login?lang=fr&redirectUrl=https%3A%2F%2Fstore.epicgames.com%2Ffr%2F','https://www.gog.com/account','https://freebies.indiegala.com/','https://luna.amazon.com/claims/home',redeemURL,'https://itch.io/login'];
 const local=chrome.storage.local;
 const rows=[];
 let saved=[];
@@ -13,7 +13,7 @@ function el(parent,tag,text,cls){
  parent.append(e);return e;
 }
 function logo(parent,i){
- const icon=el(parent,'div','','logo '+(['steam','epic','gog','indie','prime','ms'][i]||'legacy-logo'));
+ const icon=el(parent,'div','','logo '+(['steam','epic','gog','indie','prime','ms','itch'][i]||'legacy-logo'));
  icon.setAttribute('aria-hidden','true');
  const content=document.getElementById?.('logo-'+i)?.content;
  if(content)icon.append(content.cloneNode(true));else icon.textContent=i===-1?'LG':'';
@@ -211,7 +211,7 @@ async function render(){
   claim.textContent=textFor('claimNowButton','Récupérer');
   claim.setAttribute('aria-label',claim.textContent+' · '+shop);
   claim.setAttribute('aria-busy',String(!!scanning));
-  const hint=['','','','Jeux gratuits','Prime existant requis','Codes Prime uniquement'][i];
+  const hint=['','','','Jeux gratuits','Prime existant requis','Codes Prime uniquement','Jeux gratuits'][i];
   status.textContent=shop==='Microsoft'?(input.checked&&!active.includes('Prime Gaming')?'Activez aussi Prime Gaming':hint):input.checked?data[shop]?.text||'En attente':hint||'Désactivée';
   const session=input.checked?currentSession(data,shop):null;
   const a=rows[i].a;

@@ -1,4 +1,5 @@
 const optional={
+  'itch.io':['*.itch.io'],
   Mobile:['egs-platform-service.store.epicgames.com'],
   Wheel:['www.indiegala.com'],
   Allkeyshop:['www.allkeyshop.com'],
@@ -28,7 +29,7 @@ const optional={
     "www.gamerpower.com"
   ]
 };
-const stores=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft'];
+const stores=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft','itch.io'];
 const steamIssueCodes=['steamOffer','steamSessionMismatch','steamRejected','steamConfirmation','steamTab',
  'steamLibraryUnknown','steamForm','steamPageRead'];
 // Closed sets keep issue reports independent of the interface language and
@@ -67,6 +68,7 @@ function selectedTargets(data){
 const primeOptions=targets.filter(key=>key!=='Windows');
 const flagStore={steamDlc:'Steam',steamSkipAI:'Steam',steamSkipMature:'Steam',epicSalesOn:'Epic Games',android:'Epic Games',ios:'Epic Games',interactiveEpic:'Epic Games',wheel:'IndieGala',steamKeys:'IndieGala',indieKeys:'IndieGala',indieAuto:'IndieGala'};
 const accessGroup={
+ 'itch.io':'itch.io',
  notify:'Notifications',indieKeys:'Wheel',
  IndieGala:'IndieGala','Prime Gaming':'Prime Gaming',Microsoft:'Microsoft',
  android:'Mobile',ios:'Mobile',wheel:'Wheel',aksSpin:'Allkeyshop','prime-Legacy':'Legacy',loot:'Loot',radar:'Radar'
@@ -135,7 +137,14 @@ function storeTagAttributes(tag){
  }
  return attrs;
 }
+function itchSignedIn(html){
+ const head=html.split(/<\/head>/i,1)[0];
+ if(/\bI\.current_user\s*=\s*null\s*;/.test(head))return false;
+ if(/\bI\.current_user\s*=\s*\{/.test(head))return true;
+ return null;
+}
 function headerSessionFromText(shop,html){
+ if(shop==='itch.io')return itchSignedIn(html);
  const markup=storeMarkup(html);
  let header=false,login=false,user=false;
  for(const [tag] of markup.matchAll(/<[a-z][\w:-]*(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi)){
@@ -162,13 +171,14 @@ async function publicHeaderSession(shop,signal=AbortSignal.timeout(5500)){
  const url={
   Steam:'https://store.steampowered.com/search/?maxprice=free&specials=1',
   GOG:'https://www.gog.com/userData.json',
-  IndieGala:storePages.IndieGala
+  IndieGala:storePages.IndieGala,
+  'itch.io':storePages['itch.io']
  }[shop];
  if(!url)return null;
  const response=await fetch(url,{credentials:'include',cache:'no-store',redirect:'error',signal});
  if(!response.ok)return null;
  if(shop==='GOG')return (await response.json()).isLoggedIn;
- if(shop!=='Steam'||!response.body?.getReader)return headerSessionFromText(shop,await response.text());
+ if(!['Steam','itch.io'].includes(shop)||!response.body?.getReader)return headerSessionFromText(shop,await response.text());
  const reader=response.body.getReader(),decoder=new TextDecoder();
  let html='';
  try{
@@ -176,6 +186,7 @@ async function publicHeaderSession(shop,signal=AbortSignal.timeout(5500)){
    const {done,value}=await reader.read();
    if(done)break;
    html+=decoder.decode(value,{stream:true});
+   if(shop==='itch.io'&&html.includes('</head>'))break;
    if(html.includes('id="account_pulldown"')||html.includes('id="global_actions"')&&html.includes('id="language_pulldown"'))break;
   }
  }finally{void reader.cancel().catch(()=>{})}
@@ -210,11 +221,13 @@ const storePages={
  'GOG':'https://www.gog.com/account',
  'IndieGala':'https://freebies.indiegala.com/',
  'Prime Gaming':'https://luna.amazon.com/claims/home',
- 'Microsoft':redeemURL
+ 'Microsoft':redeemURL,
+ 'itch.io':'https://itch.io/games/on-sale'
 };
 function storeOf(url){
  try{
   const u=new URL(url);
+  if(u.protocol==='https:'&&/^[a-z0-9][a-z0-9-]*\.itch\.io$/.test(u.host)&&!u.username&&!u.password)return 'itch.io';
   if(u.origin===wheelSite)return 'IndieGala';
   if([legacySite,'https://legacygames.com'].includes(u.origin))return 'Legacy';
   if(lunaOrigin(u))return 'Prime Gaming';
@@ -238,6 +251,11 @@ async function recordSession(shop,connected,time=Date.now()){
 // Injected in isolation. Only a boolean or null leaves the page.
 function readStoreHeader(shop,doc=document){
  const q=s=>doc.querySelector(s);
+ if(shop==='itch.io'){
+  if(q('.user_panel_widget a[href="/my-collections"],.user_panel_widget .user_name,.user_panel_widget .user_avatar'))return true;
+  if(q('.user_panel_widget [data-label="log_in"],.user_panel_widget a[href="/login"]'))return false;
+  return null;
+ }
  if(shop==='Epic Games'){
   const value=q('egs-navigation')?.getAttribute('isloggedin');
   return value==='true'?true:value==='false'?false:null;

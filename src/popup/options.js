@@ -291,7 +291,7 @@ function renderIndieKeys(prefs,busy){
   const partial=data.missing.includes(key);
   el(sourcesList,'span',label+' · '+(partial&&!count?t('unavailable'):formatNumber(count)+(partial?'+':'')),partial?'warn':'');
  }
- if(data.status==='partial')el(info,'small',t('igPartial'),'warn');
+ if(data.status==='partial')el(info,'small',t(data.wonError?'igWonError':'igPartial'),'warn');
  else if(!data.rows.length)el(info,'small',t('igNone'));
  const states={hidden:'igHidden',shown:'igShown',review:'healthAction',activated:'igActivated',owned:'gameInLibrary',
   retry:'pendingReasonSteamUnfinished',used:'igUsed'};
@@ -487,7 +487,7 @@ async function openReport(shop){
  if(receipt){
   const value=data.verifiedClaim;
   receipt.hidden=typeof value!=='string'||!value.startsWith(chrome.runtime.getManifest().version+' ')||
-   !/^\d+\.\d+\.\d+ (steam|epic|gog|indiegala|prime) [0-9a-f]{64}$/.test(value);
+   !/^\d+\.\d+\.\d+ (steam|epic|gog|indiegala|prime|itch) [0-9a-f]{64}$/.test(value);
   receipt.textContent=t('pendingCopy')+' · Verified-Claim';
   receipt.onclick=()=>copyValue(receipt,'Verified-Claim: '+value);
  }

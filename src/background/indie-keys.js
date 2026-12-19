@@ -33,7 +33,7 @@ async function inspectIndieKeys(expected,selected=null,onlyHidden=false){
  const boxSelector=classes('key-cont')+',.profile-private-store-bundle-item,.library-giveaways-serial-won';
  const serial='input'+classes('key-serial')+',input.library-giveaways-serial-won';
  const reveal='[onclick^="getSerialKey("],[onclick^="getStoreSerialKey("]';
- let match;
+ let match,wonError=false;
  async function collect(root,source,scope){
   const boxes=q(root,boxSelector);
   const groups=new Map();
@@ -55,7 +55,7 @@ async function inspectIndieKeys(expected,selected=null,onlyHidden=false){
    const blocked=part.querySelector('input[type="password"],.profile-private-page-library-passcode,.fa-lock,.fa-ban')||
     /\b(already (?:used|redeemed|gifted)|revoked|expired|out of stock|already sent)\b/i.test(part.textContent);
    const actionable=show&&!show.disabled&&!show.classList.contains('disabled')&&!/,\s*true\s*,/.test(show.getAttribute('onclick'));
-   const state=blocked||!title?'review':disclosed?'shown':actionable?'hidden':'review';
+   const state=blocked||!title?'review':disclosed?'shown':actionable&&box.isConnected?'hidden':'review';
    const group=[expected,source,scope,item.id||'',box.id||'',title].join('\n');
    const index=groups.get(group)||0;
    groups.set(group,index+1);
@@ -98,6 +98,24 @@ async function inspectIndieKeys(expected,selected=null,onlyHidden=false){
   if(!lists.length)await collect(root,source,'');
   else for(const list of lists)if(!loaded.has(list)&&list.querySelector(boxSelector))await collect(list,source,list.id);
  }
+ // The site's pagination returns a fragment even when the tab failed to render.
+ // Keep it inert. Never run its event handlers, join a draw or check a ticket.
+ async function wonPage(page){
+  if(!here()||page<1||page>12)return null;
+  try{
+   const response=await fetch('/library/giveaways/giveaways-completed/won/'+page,{
+    method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
+    headers:{'X-Requested-With':'XMLHttpRequest',Accept:'application/json'},signal:AbortSignal.timeout(7000)
+   });
+   if(!response.ok)return null;
+   const data=await response.json();
+   if(data?.status==='server_error'){wonError=true;return null}
+   if(!here()||data?.status!=='ok'||typeof data.html!=='string'||data.html.length>1024*1024)return null;
+   // Parse off-page. A template keeps even image loads and form controls inert.
+   const parsed=new DOMParser().parseFromString('<!doctype html><template>'+data.html+'</template>','text/html');
+   return parsed.querySelector('template')?.content||null;
+  }catch{return null}
+ }
  async function winnings(root){
   const list=root.querySelector('#giveaways-completed-won');
   if(!list){missing.add('giveaways');return}
@@ -109,18 +127,18 @@ async function inspectIndieKeys(expected,selected=null,onlyHidden=false){
    if(menu){menu.click();await waitUntil(()=>root.classList.contains('profile-private-page-library-tab-active'),1500)}
    if(here())tab.click();
   }
+  const ready=await waitUntil(()=>list.querySelector(selector));
+  if(/banned from|access denied|not authorized/i.test(list.textContent||'')){missing.add('giveaways');return}
+  const loaded=ready&&!list.querySelector(classes('subitem-loading-error'));
   for(let page=1;page<=12;page++){
-   const ready=await waitUntil(()=>list.querySelector(selector));
-   if(!ready||list.querySelector(classes('subitem-loading-error'))){missing.add('giveaways');return}
-   const count=await collect(list,'giveaways','won-'+page);
-   links(list);
-   if(!count&&!list.querySelector(empty+',a[href*="/gift-bundle/"]'))missing.add('giveaways');
-   const pages=q(list,'[onclick^="switchGivSectionPage("][onclick*="giveaways-completed-won"]');
-   const next=pages.find(e=>Number(e.textContent.trim())===page+1);
-   if(!next)return;
-   if(!here()||page===12){missing.add('giveaways');return}
-   next.click();
-   if(!await waitUntil(()=>!list.contains(next))){missing.add('giveaways');return}
+   const part=page===1&&loaded?list:await wonPage(page);
+   if(!part||!here()||part.querySelector(classes('subitem-loading-error'))){missing.add('giveaways');return}
+   const count=await collect(part,'giveaways','won-'+page);
+   links(part);
+   if(!count&&!part.querySelector(empty+',a[href*="/gift-bundle/"]'))missing.add('giveaways');
+   const pages=q(part,'[onclick^="switchGivSectionPage("][onclick*="giveaways-completed-won"]');
+   if(!pages.some(e=>Number(e.textContent.trim())===page+1))return;
+   if(page===12)missing.add('giveaways');
   }
  }
  if(onGift){
@@ -142,7 +160,7 @@ async function inspectIndieKeys(expected,selected=null,onlyHidden=false){
  }
  if(status())return {status:status()};
  if(selected){
-  if(!match||match.state==='review'||onlyHidden&&match.state!=='hidden'||!match.box.isConnected)return {status:'review'};
+  if(!match||match.state==='review'||onlyHidden&&match.state!=='hidden'||!match.box.isConnected&&match.state!=='shown')return {status:'review'};
   const read=()=>match.field?.value?.trim()||match.part.querySelector(serial)?.value?.trim();
   if(match.state==='hidden'){
    if(!match.show?.isConnected||!match.part.contains(match.show)||!here())return {status:'review'};
@@ -152,7 +170,7 @@ async function inspectIndieKeys(expected,selected=null,onlyHidden=false){
   const code=read();
   return here()&&code?{status:'ready',code}:{status:'review'};
  }
- return {status:missing.size?'partial':'ok',rows,gifts,missing:[...missing]};
+ return {status:missing.size?'partial':'ok',rows,gifts,missing:[...missing],wonError};
 }
 
 // One desktop alert per lock, even when both the wheel and library encounter it.
@@ -200,7 +218,7 @@ async function checkIndieKeys(request){
  const attempts={...snapshot.indieAttempts};
  const rows=[],missing=new Set(),sources=['bundle','store','gameplay','giveaways'];
  const seen=new Set(),codes=new Set();
- let failure=null,submitted=0,halt=false,ownedApps,signedIn;
+ let failure=null,submitted=0,halt=false,ownedApps,signedIn,wonError=false;
  async function activate(run,url,row){
   if(halt||!await indieAccess(true,automatic))return;
   // A hidden key can lose its gift eligibility as soon as it is revealed.
@@ -245,6 +263,7 @@ async function checkIndieKeys(request){
     return;
    }
    for(const section of data.missing)if(sources.includes(section))missing.add(section);
+   if(url===giftLibrary)wonError=data.wonError===true;
    for(const candidate of data.rows){
     if(!/^[a-f0-9]{32}$/.test(candidate.id)||!sources.includes(candidate.source)||seen.has(candidate.id))continue;
     seen.add(candidate.id);
@@ -280,7 +299,7 @@ async function checkIndieKeys(request){
  if(!prefs.enabled.includes('IndieGala')||!prefs.indieKeys||interrupted())return;
  if(manual&&!seen.has(request)&&!failure)missing.add(chosen.source);
  const status=failure||(missing.size?'partial':'ok');
- const values={indieLibrary:{status,time:Date.now(),missing:[...missing],rows:failure?[]:rows}};
+ const values={indieLibrary:{status,time:Date.now(),missing:[...missing],rows:failure?[]:rows,wonError}};
  if(!failure&&!missing.size)for(const id of Object.keys(attempts))if(!seen.has(id))delete attempts[id];
  if(Object.keys(attempts).length||Object.keys(snapshot.indieAttempts).length)values.indieAttempts=attempts;
  await local.set(values);

@@ -1,6 +1,6 @@
 // One compact array per store. The store order is persisted and append-only.
 // [offer id, title, exact timestamp in ms, optional DLC flag or platform].
-const historyStores=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft','Legacy Games'];
+const historyStores=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft','Legacy Games','itch.io'];
 const historyKey=shop=>'h:'+historyStores.indexOf(shop);
 const historyCache=new Map();
 
