@@ -1,8 +1,6 @@
 // Only the service worker loads this file. No form values are persisted.
-async function storeFetch(url,options={}){
- const response=await fetch(url,{...options,credentials:'include',cache:'no-store',redirect:'error',signal:scanTimeout(10000)});
- if(!response.ok)throw Error('Store unavailable');
- return response;
+function storeFetch(url,options={}){
+ return storeRead(url,{...options,credentials:'include',cache:'no-store',redirect:'error'});
 }
 function indieCards(html){
  const cards=html.split(/<div\b[^>]*class=["'][^"']*\bproducts-col-inner\b[^"']*["'][^>]*>/i).slice(1);
@@ -51,19 +49,26 @@ async function silentGog(){
 const steamOrigin='https://store.steampowered.com';
 // Steam returns [] for guests and empty accounts. The store header can
 // also refresh a session, so repeat an empty read before trusting it.
-async function steamLibrary(){
+async function steamLibrary(probe={}){
  try{
-  const apps=await steamOwnedApps(scanTimeout(10000));
+  const apps=await steamOwnedApps(undefined,storeRead);
+  if(!apps)probe.reason='invalidLibrary';
   if(!apps||apps.size)return apps;
   const signedIn=await publicHeaderSession('Steam',scanTimeout(5500)).catch(()=>null);
-  const fresh=await steamOwnedApps(scanTimeout(10000));
+  const fresh=await steamOwnedApps(undefined,storeRead);
+  if(!fresh)probe.reason='invalidLibrary';
   if(!fresh||fresh.size||signedIn===true)return fresh;
+  if(signedIn===null)probe.reason='sessionUnknown';
   return signedIn;
- }catch{return null}
+ }catch(error){
+  probe.reason=error?.name==='SyntaxError'?'invalidLibrary':'unreachable';
+  if(error?.status)probe.http=error.status;
+  return null;
+ }
 }
 async function steamDetails(key){
  if(!/^[1-9]\d{0,9}$/.test(key))return null;
- const data=await (await storeFetch(steamOrigin+'/api/appdetails?appids='+key+'&filters=basic,packages,price_overview&l=english')).json();
+ const data=await (await storeFetch(steamOrigin+'/api/appdetails?appids='+key+'&filters=basic,packages,package_groups,fullgame,price_overview,content_descriptors&l=english')).json();
  return data[key]?.success===false?null:data[key]?.data;
 }
 // The free search can include a discounted base game alongside a free DLC.
@@ -82,22 +87,51 @@ function steamBaseId(app,key){
  if(app?.type!=='dlc'||String(app.steam_appid)!==key||id===key||!/^[1-9]\d{0,9}$/.test(id))return null;
  return Number(id);
 }
+function steamFreePrice(app){
+ const price=app?.price_overview;
+ // Steam may report the regular edition's numeric price even when the
+ // separate promotional package is free. Require the actual zero-price sub too.
+ return price?.initial>0&&price.discount_percent===100&&
+  (price.final===0||app.is_free===true&&price.final_formatted==='Free');
+}
 function steamPackage(app,key,dlc=false){
  if(!app||String(app.steam_appid)!==key)return null;
  const price=app.price_overview;
  if(dlc){
   if(!steamBaseId(app,key)||!isSteamDlc(app.name)||app.is_free!==true)return null;
-  // Steam can quote a separate paid edition in "final" alongside the free license.
-  if(!(price?.initial>0)||price.discount_percent!==100||!(price.final===0||price.final_formatted==='Free'))return null;
+  if(!steamFreePrice(app))return null;
  }else{
   if(app.type!=='game'||!isFullGame(app.name))return null;
-  if(price&&(price.final!==0||price.initial<=0||price.discount_percent!==100))return null;
+  if(price&&!steamFreePrice(app))return null;
  }
  for(const group of app.package_groups||[]){
   for(const sub of group.subs||[]){
    if(Number.isSafeInteger(sub.packageid)&&sub.packageid>0&&sub.price_in_cents_with_discount===0&&
-      /\blimited free promotional package\b/i.test(sub.option_text||''))return sub.packageid;
+      /\b(limited free promotional package|free for limited time)\b/i.test(sub.option_text||''))return sub.packageid;
   }
+ }
+ return null;
+}
+// A service worker has no DOM. Match Steam's own form and keep the
+// promotional wording scoped to that purchase block, away from paid editions.
+function steamLicenseFromText(html,pkg){
+ const markup=storeMarkup(html);
+ for(const match of markup.matchAll(/<form\b[^>]*>/gi)){
+  const form=storeTagAttributes(match[0]);
+  if(form.name!=='add_to_cart_'+pkg)continue;
+  // The title inside this offer uses ...add_to_cart_title_<id>. Only
+  // a new numbered purchase section or another form ends this block.
+  const block=markup.slice(match.index+match[0].length,match.index+20000).split(/<form\b|game_area_purchase_section_add_to_cart_\d+/i,1)[0];
+  const end=block.search(/<\/form\s*>/i);
+  const final=block.match(/\bdiscount_final_price\b[^>]*>([^<]*)</i)?.[1];
+  if(end<0||!/\bgame_purchase_discount_quantity\b[^>]*>\s*Free to keep\b/i.test(block)||
+     !/\bdiscount_pct\b[^>]*>\s*[-−]100%\s*</i.test(block)||!steamZeroPrice(final))return null;
+  const fields=[];
+  for(const [tag] of block.slice(0,end).matchAll(/<input\b[^>]*>/gi)){
+   const input=storeTagAttributes(tag);
+   fields.push([input.name,input.value]);
+  }
+  return steamLicenseForm(pkg,form.action,form.method,fields,steamOrigin);
  }
  return null;
 }
@@ -115,7 +149,8 @@ async function silentSteam(game,library){
   if(!library.has(base))return 'missing-base';
  }else{
   if(!app)return 'fallback';
-  if(app.type!=='game'||String(app.steam_appid)!==key||!isFullGame(app.name)||app.price_overview?.final>0)return 'blocked';
+  if(app.type!=='game'||String(app.steam_appid)!==key||!isFullGame(app.name)||
+     app.price_overview?.final>0&&!steamFreePrice(app))return 'blocked';
  }
  const pkg=steamPackage(app,key,dlc);
  if(!pkg)return dlc?'blocked':'fallback';
@@ -125,26 +160,32 @@ async function silentSteam(game,library){
   signedIn=headerSessionFromText('Steam',html);
   if(signedIn!==false||attempt===1||!await eligible('Steam',game))break;
  }
- if(!signedIn)return signedIn===false?'login':'blocked';
- const field=html.match(/<input\b[^>]*\bname=["']sessionid["'][^>]*>/i)?.[0];
- const sessionid=field?.match(/\bvalue=["']([a-z0-9]+)["']/i)?.[1]||html.match(/\bg_sessionID\s*=\s*["']([a-z0-9]+)["']/i)?.[1];
- if(!sessionid)return 'fallback';
+ if(!signedIn){
+  // No request was sent. A product tab can see the signed-in session when the
+  // worker could not read it. DLC always requires the stricter package checks.
+  if(!dlc&&library.size)return 'fallback';
+  return signedIn===false?'login':'steamSessionMismatch';
+ }
+ const license=steamLicenseFromText(html,pkg);
+ if(!license)return dlc?'steamForm':'fallback';
  if(!await eligible('Steam',game))return 'blocked';
  // Never retry an ambiguous submission or send anything to the shopping cart.
  try{
-  const result=await fetch(origin+'/freelicense/addfreelicense/'+pkg,{
-   method:'POST',credentials:'include',redirect:'error',cache:'no-store',
-   body:new URLSearchParams({sessionid,ajax:'true'}),signal:AbortSignal.timeout(10000)
+  const result=await fetch(license.url,{
+   method:'POST',credentials:'include',redirect:'manual',cache:'no-store',
+   body:license.body,signal:AbortSignal.timeout(10000)
   });
+  if(!result.ok)game.http=result.status;
   if(result.status===401)return 'login';
-  if(!result.ok)return 'steamRejected';
-  for(const delay of [500,1800,3500]){
-   await sleep(delay);
-   if(interrupted())break;
-   const owned=await steamOwnedApps(scanTimeout(10000)).catch(()=>null);
-   if(owned?.has(Number(key)))return 'claimed';
-  }
- }catch{}
+  if(result.status>=400&&result.status<500)return 'steamRejected';
+ }catch{/* A lost response is not proof that the submission failed. */}
+ for(const delay of [500,1800,3500]){
+  if(interrupted())break;
+  await sleep(delay);
+  if(interrupted())break;
+  const owned=await steamOwnedApps(scanTimeout(10000)).catch(()=>null);
+  if(owned?.has(Number(key)))return 'claimed';
+ }
  return 'steamConfirmation';
 }
 async function directClaim(shop,game,library){
@@ -152,8 +193,11 @@ async function directClaim(shop,game,library){
   if(shop==='Steam')return await silentSteam(game,library);
   if(shop==='GOG')return await silentGog();
   if(shop==='IndieGala')return await silentIndie(game);
- }catch{
-  if(shop==='Steam')return 'blocked';
+ }catch(error){
+  if(shop==='Steam'){
+   if(error?.status)game.http=error.status;
+   return 'steamPageRead';
+  }
  }
  return 'fallback';
 }

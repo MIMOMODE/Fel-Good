@@ -29,7 +29,7 @@ function zip(entries){
 }
 function sandbox(){
  const ctx=vm.createContext({TextEncoder,TextDecoder,URL,Blob,DecompressionStream,crypto,AbortSignal,Response,Uint8Array,DataView,console,setTimeout:f=>f()});
- for(const script of ['updates','update-folder','archive','install-release'])vm.runInContext(source(script),ctx);
+ for(const script of ['updates','update-folder','archive','release-installer'])vm.runInContext(source(script),ctx);
  return ctx;
 }
 function disk(data){
@@ -159,7 +159,7 @@ test('a normal update requests the folder only when needed and waits for a valid
  assert.equal(await f.run(),'installed');assert.equal(f.closed,1);
 });
 test('setup skips the picker for a verified staged update and distinguishes a missing grant from a wrong folder',async()=>{
- const ui=source('install');
+ const ui=source('install-page');
  for(const status of ['installed','select','folder','modified']){
   const nodes={message:{dataset:{},setAttribute(){}},'next-step':{}};
   let reads=0,closed=0,answer=status;

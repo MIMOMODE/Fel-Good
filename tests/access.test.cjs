@@ -16,8 +16,8 @@ function fixture(initial={}){
  const runtime={getURL:path=>'chrome-extension://test/'+path,onMessage:event(),onStartup:event(),onInstalled:event(),
   getContexts:async()=>[]};
  const permissions={onAdded:event(),onRemoved:event(),
-  contains:async({origins})=>origins.every(o=>granted.has(o)),
-  remove:async({origins})=>{for(const origin of origins)granted.delete(origin);return true}};
+  contains:async access=>Object.values(access).flat().every(o=>granted.has(o)),
+  remove:async access=>{for(const origin of Object.values(access).flat())granted.delete(origin);return true}};
  const chrome={storage:{local,session},runtime,permissions,tabs:{},alarms:{onAlarm:event()},
   action:{openPopup:async()=>reopened.push(session.data.resumePanel)}};
  const restart=()=>{
@@ -31,7 +31,8 @@ function fixture(initial={}){
  let ctx=restart();
  const run=code=>vm.runInContext(code,ctx);
  const flush=async()=>{await run('accessQueue');await Promise.all(run('Array.from(jobs)'))};
- const origins=group=>run('accessFor('+JSON.stringify(group)+').origins');
+ const accessFor=group=>run('accessFor('+JSON.stringify(group)+')');
+ const origins=group=>accessFor(group).origins;
  const send=(toggle,on,id,url=runtime.getURL('src/popup/panel.html'))=>new Promise(resolve=>runtime.onMessage.fire({toggle,on,id},{url},resolve));
  async function begin(key,id='request',options={}){
   const group=run('accessGroup['+JSON.stringify(key)+']');
@@ -40,13 +41,13 @@ function fixture(initial={}){
   session.onChanged.fire({[name]:{newValue:request}});
   await flush();
  }
- async function grant(group,subset=origins(group)){
+ async function grant(group,subset=Object.values(accessFor(group)).flat()){
   for(const origin of subset)granted.add(origin);
-  permissions.onAdded.fire({origins:subset});
+  permissions.onAdded.fire(group==='Notifications'?{permissions:subset}:{origins:subset});
   await flush();
  }
  async function revoke(group){
-  const access={origins:origins(group)};
+  const access=accessFor(group);
   await permissions.remove(access);permissions.onRemoved.fire(access);await flush();
  }
  return {db:initial,session:session.data,begin,grant,revoke,reopened,run,send,runtime,origins,
@@ -159,4 +160,12 @@ test('Allkeyshop access only enables its own checks and revocation clears the cu
  f.db.aksCheck={status:'playable',time:Date.now()};
  await f.revoke('Allkeyshop');
  assert(!f.db.aksSpin);assert(!f.db.aksCheck);assert(f.db.allkeyshopReminder);
+});
+
+test('notifications require a user grant, survive a closed popup and stop on revocation',async()=>{
+ const f=fixture();
+ await f.begin('notify');assert(!f.db.notify);
+ await f.grant('Notifications');assert.equal(f.db.notify,true);
+ assert.deepEqual([...f.granted],['notifications']);assert.equal(f.reopened[0].key,'notify');
+ await f.revoke('Notifications');assert.equal(f.db.notify,false);
 });

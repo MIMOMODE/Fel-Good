@@ -3,7 +3,7 @@ const manifest=JSON.parse(fs.readFileSync('manifest.json'));
 const hosts=['store.steampowered.com','www.gog.com','store.epicgames.com','store-site-backend-static-ipv4.ak.epicgames.com'];
 assert.deepEqual(manifest.host_permissions,hosts.map(h=>'https://'+h+'/*'));
 assert.deepEqual(manifest.permissions,['storage','alarms','scripting']);
-assert(!manifest.optional_permissions);
+assert.deepEqual(manifest.optional_permissions,['notifications']);
 assert(!manifest.content_scripts);
 assert(!manifest.content_security_policy.extension_pages.includes('allkeyshop.com'));
 assert(!manifest.update_url&&!manifest.externally_connectable&&!manifest.key);

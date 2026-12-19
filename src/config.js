@@ -29,16 +29,27 @@ const optional={
   ]
 };
 const stores=['Steam','Epic Games','GOG','IndieGala','Prime Gaming','Microsoft'];
-const steamIssueCodes=['steamOffer','steamSessionMismatch','steamRejected','steamConfirmation','steamTab'];
+const steamIssueCodes=['steamOffer','steamSessionMismatch','steamRejected','steamConfirmation','steamTab',
+ 'steamLibraryUnknown','steamForm','steamPageRead'];
+// Closed sets keep issue reports independent of the interface language and
+// prevent store responses, request URLs or keys from entering the report.
+const scanStages=['discovery','session','library','eligibility','submission','confirmation','cooldown'];
+const scanReasons=['empty','listed','owned','claimed','unreachable','format','incomplete','sessionUnknown',
+ 'signedOut','invalidLibrary','permission','membership','region','missingBase','rating','filtered','pending',
+ 'challenge','unverified','deferred','blocked','tab','frame','button','checkout','confirmation','redirect',
+ 'priceTotal','priceTitle','priceAmount','priceConflict','price','balance','consent',...steamIssueCodes];
 // A selection identifies an offer, never a URL to navigate to. The worker
 // resolves it against a fresh listing from the requested shop.
 function claimKey(g){
  if(!['string','number'].includes(typeof g?.key)||!String(g.key).trim())return null;
  return JSON.stringify([String(g.key),g.mobile||'',!!g.bundle,g.kind||'',!!g.dlc]);
 }
+const steamTags={1667:'Horror',4085:'Anime',3799:'Visual Novel',9551:'Dating Sim',493:'Early Access',
+ 597:'Casual',1664:'Puzzle',599:'Simulation',9:'Strategy',701:'Sports',699:'Racing',1774:'Shooter',1662:'Survival',128:'Massively Multiplayer'};
 const defaults={
+ notify:false,steamSkipAI:false,steamSkipMature:false,steamSkipTags:[],
  enabled:stores.slice(0,3),hours:6,autoClaim:true,dailyHour:null,checkOnStartup:true,
- steamMinimum:null,steamDlc:false,epicCountry:null,epicSalesOn:true,android:false,ios:false,wheel:false,aksSpin:false,steamKeys:false,
+ steamMinimum:null,steamDlc:false,epicCountry:null,lastEpicCountry:null,epicSalesOn:true,android:false,ios:false,wheel:false,aksSpin:false,steamKeys:false,
  primeTargets:null,legacyEmail:'',interactiveEpic:false
 };
 const targets=['AmazonGames','Epic','GOG','Windows','Legacy'];
@@ -53,8 +64,9 @@ function selectedTargets(data){
 // The switches in Collecte govern automatic actions. Keep opt-ins separate so
 // that re-enabling a shop can restore preferences without creating new ones.
 const primeOptions=targets.filter(key=>key!=='Windows');
-const flagStore={steamDlc:'Steam',epicSalesOn:'Epic Games',android:'Epic Games',ios:'Epic Games',interactiveEpic:'Epic Games',wheel:'IndieGala',steamKeys:'IndieGala'};
+const flagStore={steamDlc:'Steam',steamSkipAI:'Steam',steamSkipMature:'Steam',epicSalesOn:'Epic Games',android:'Epic Games',ios:'Epic Games',interactiveEpic:'Epic Games',wheel:'IndieGala',steamKeys:'IndieGala'};
 const accessGroup={
+ notify:'Notifications',
  IndieGala:'IndieGala','Prime Gaming':'Prime Gaming',Microsoft:'Microsoft',
  android:'Mobile',ios:'Mobile',wheel:'Wheel',aksSpin:'Allkeyshop','prime-Legacy':'Legacy',loot:'Loot',radar:'Radar'
 };
@@ -88,7 +100,14 @@ function validGift(url){
   return u.origin===wheelSite&&!u.username&&!u.password&&/^\/gift-bundle\/[\w/-]+$/.test(u.pathname);
  }catch{return false}
 }
-const accessFor=shop=>({origins:optional[shop].map(h=>'https://'+h+'/*')});
+const permissionGroups=[...Object.keys(optional),'Notifications'];
+function accessFor(shop){
+ if(shop==='Notifications')return {permissions:['notifications']};
+ const access={origins:optional[shop].map(h=>'https://'+h+'/*')};
+ if(shop==='Legacy'&&typeof browser!=='undefined'&&browser.runtime?.getBrowserInfo)
+  access.data_collection=['personallyIdentifyingInfo'];
+ return access;
+}
 const lunaOrigin=u=>u.protocol==='https:'&&optional['Prime Gaming'].includes(u.host);
 const isFullGame=t=>!!t&&!/\b(dlc|beta|demo|free weekend|trial|starter pack|playtest|raffle|sweepstakes|in-game loot)\b/i.test(t);
 const redeemURL='https://account.microsoft.com/billing/redeem';
@@ -104,14 +123,21 @@ function readSteamLoginState(doc=document){
 
 // Never insert a store response into an extension document. Inspect only
 // identifiers and classes in static tags, ignoring scripts and event attributes.
+function storeMarkup(html){
+ return html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+}
+function storeTagAttributes(tag){
+ const attrs=Object.create(null);
+ for(const [,name,double,single,bare] of tag.matchAll(/\s+([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)){
+  attrs[name.toLowerCase()]=double??single??bare;
+ }
+ return attrs;
+}
 function headerSessionFromText(shop,html){
- const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+ const markup=storeMarkup(html);
  let header=false,login=false,user=false;
  for(const [tag] of markup.matchAll(/<[a-z][\w:-]*(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi)){
-  const attrs=Object.create(null);
-  for(const [,name,double,single,bare] of tag.matchAll(/\s+([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)){
-   attrs[name.toLowerCase()]=double??single??bare;
-  }
+  const attrs=storeTagAttributes(tag);
   const classes=(attrs.class||'').split(/\s+/);
   if(shop==='Steam'){
    if(attrs.id==='account_pulldown')return true;
@@ -159,8 +185,8 @@ function parseSteamOwnedApps(data){
  if(!Array.isArray(owned)||!owned.every(id=>Number.isSafeInteger(id)&&id>0))return null;
  return new Set(owned);
 }
-async function steamOwnedApps(signal){
- const response=await fetch('https://store.steampowered.com/dynamicstore/userdata/',{
+async function steamOwnedApps(signal,read=fetch){
+ const response=await read('https://store.steampowered.com/dynamicstore/userdata/',{
   credentials:'include',cache:'no-store',redirect:'error',signal
  });
  return response.ok?parseSteamOwnedApps(await response.json()):null;
@@ -198,10 +224,13 @@ function currentSession(data,shop){
  return entry&&Date.now()-entry.time<30*60*1000?entry.connected:null;
 }
 async function recordSession(shop,connected,time=Date.now()){
- if(typeof connected!=='boolean')return;
+ if(typeof connected!=='boolean'&&connected!==null)return;
  const key=sessionKey(shop);
  const data=await chrome.storage.local.get({enabled:defaults.enabled,[key]:null});
  if(!data.enabled.includes(shop)||data[key]?.time>time)return;
+ // Losing contact with a store cannot invalidate a verified session. Equally,
+ // a stale sign-out is not a reason to ask the user to log in again.
+ if(connected===null&&data[key]?.connected!==false)return;
  await chrome.storage.local.set({[key]:{connected,time}});
 }
 // Injected in isolation. Only a boolean or null leaves the page.

@@ -1,4 +1,4 @@
-Fel Good 1.2.4 — 17 décembre 2026
+Fel Good 1.3.0
 
 Installation et mise à jour
 
@@ -13,6 +13,16 @@ Sur Firefox, si le navigateur bloque l’écriture ou si la nouvelle version dem
 Firefox 142 ou version ultérieure. Décompressez Fel-Good-firefox.zip. Pour un essai temporaire, ouvrez about:debugging, sélectionnez Ce Firefox, puis chargez le manifest.json extrait de ce paquet. Le paquet local n’est pas signé.
 
 Premiers pas
+
+Dans Paramètres, vous pouvez activer les notifications de bureau. Elles indiquent le nombre d’ajouts et les boutiques à vérifier. Les noms des jeux et les codes restent dans l’extension.
+
+Dans Paramètres → Steam, vous pouvez exclure les jeux qui déclarent utiliser l’IA, le contenu pour adultes et 14 tags au choix. Si les informations demandées sont absentes, le jeu reste dans Radar. Utilisez Récupérer sur sa ligne pour faire une exception. Le prix, la bibliothèque et le jeu de base restent vérifiés.
+
+Sur Epic, si le bouton Obtenir manque, Fel Good peut actualiser la même fiche une fois avant la commande. La fenêtre de commande et la confirmation disposent chacune de deux minutes. Une restriction régionale reste liée à l’offre et au pays. Si le bouton reste introuvable le dernier jour, la collecte périodique peut réessayer dans les trois heures. Aucune relance supplémentaire n’est programmée dans les 30 dernières minutes.
+
+La collecte automatique utilise votre session Steam sans clé API. Steam interdit l’automatisation et peut restreindre votre compte. Pour l’éviter, désactivez Steam dans Collecte.
+
+Après un échec, la collecte automatique peut attendre 24 h avant de réessayer la même offre. Le bouton Récupérer permet de réessayer plus tôt. Si la réponse de Steam se perd, Fel Good vérifie la bibliothèque avant d’inscrire le jeu dans l’historique.
 
 Connectez-vous aux boutiques dans le même profil. Steam, Epic Games et GOG sont actifs par défaut. La première installation consulte les catalogues puis attend 30 minutes avant de lancer la collecte. Le bouton Tout récupérer lance toutes les boutiques et les roues actives. Pour suspendre l’automatisation sans changer les boutiques, cliquez sur le bouton vert dans la bannière. Une collecte manuelle reste possible. Annuler interrompt un passage en cours. Les opérations déjà envoyées ne peuvent pas être annulées.
 
@@ -63,7 +73,7 @@ Une activation incomplète laisse une ligne sous les boutiques. Vous pouvez copi
 
 Pays de la boutique Epic Games
 
-Dans Paramètres → Epic Games → Pays de la boutique, laissez Automatique. Fel Good cherche le pays indiqué dans un onglet Epic déjà ouvert et connecté. À défaut, il utilise le fuseau horaire de l’appareil, puis la région explicitement indiquée dans les langues du navigateur. Une interface en français peut ainsi consulter le catalogue algérien à Alger et le catalogue français à Paris.
+Dans Paramètres → Epic Games → Pays de la boutique, laissez Automatique. Fel Good conserve dans ce profil le dernier pays confirmé par Epic lorsque vous êtes connecté. La collecte garde ce pays après la fermeture de l’onglet et le redémarrage du navigateur. Une nouvelle détection valide le remplace. Avant la première détection, Fel Good utilise le fuseau horaire de l’appareil, puis la région précisée dans les langues du navigateur.
 
 Si le pays est incorrect, choisissez celui de votre boutique et actualisez Radar. Seules les recherches de ce profil changent. Votre compte Epic reste intact. Epic décide si l’offre est accessible.
 
@@ -71,12 +81,14 @@ Les cadeaux hebdomadaires, les promotions et les offres mobiles utilisent tous l
 
 Radar, historique et diagnostic
 
+L’historique des jeux est compressé par boutique lorsque cela réduit sa taille. La migration vérifie les entrées avant de retirer les anciennes copies. Les versions antérieures à la 1.3.0 ne lisent pas ce format. Exporter CSV enregistre tous les résultats du filtre en cours, même au-delà des 25 premières lignes. Effacez les filtres pour tout exporter. Les dates du fichier sont en UTC.
+
 Radar liste les offres actuelles et à venir des boutiques activées. Actualiser relit les catalogues sans lancer la collecte ni la roue. Les prix et la disponibilité dépendent de la région et peuvent changer. Les illustrations sont chargées depuis les réseaux de diffusion des boutiques sans identifiants ni référent. Le filtre par boutique et la visibilité des offres à venir sont mémorisés.
 
 Les sources complémentaires FreeSteamGames et LootScraper proposent des pistes que Steam et Epic vérifient en boutique. GamerPower est consulté uniquement sur demande. Ses liens sont à vérifier et à utiliser manuellement. Aucun achat n’est lancé depuis Radar.
 
 L’historique local contient les ajouts confirmés. Les comptes du même profil partagent cet historique. Un point d’exclamation indique un problème ou un code en attente. Cliquez sur un état souligné pour voir les détails et réessayer la boutique. Signaler un problème affiche un aperçu avec la version, les heures et les états techniques des derniers passages. Copier garde le rapport local. Le lien GitHub transmet ce résumé à GitHub dans l’adresse du formulaire. Seul votre envoi manuel publie le ticket.
 
-Les mots de passe des comptes ne sont pas demandés. Les réglages, confirmations, rappels, catalogues et les 15 derniers résumés de collecte sont conservés dans le profil. La réinitialisation les efface et rétablit les choix initiaux. Aucun suivi d’audience. Les modifications des boutiques ou une connexion expirée peuvent interrompre une collecte.
+Les mots de passe des comptes ne sont pas demandés. Les réglages, confirmations, rappels, catalogues et les six derniers résumés de collecte sont conservés dans le profil. La réinitialisation les efface et rétablit les choix initiaux. Aucun suivi d’audience. Les modifications des boutiques ou une connexion expirée peuvent interrompre une collecte.
 
 Logiciel libre sous GNU GPL version 3. Voir LICENSE et NOTICE.txt. Tests locaux avec Node.js 22 ou plus récent, via node --test tests/*.test.cjs. Le dossier source fonctionne directement dans Chrome.

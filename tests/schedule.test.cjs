@@ -14,7 +14,7 @@ function browser(hours){
  const runtime={onStartup:event(),onInstalled:event(),onMessage:event()};
  const local={get:async obj=>({...obj,...db}),set:async obj=>Object.assign(db,obj),remove:async k=>delete db[k],onChanged:event()};
  const ctx={chrome:{runtime,alarms,storage:{local},tabs:{}},Date:{now:()=>state.now},importScripts(){},URL,console};
- vm.createContext(ctx);vm.runInContext(source('config')+'\n'+source('worker'),ctx);
+ vm.createContext(ctx);vm.runInContext(source('config')+'\n'+source('claims')+'\n'+source('worker'),ctx);
  ctx.check=async()=>{state.runs++};
  return {db,state,alarms,runtime,local,ctx};
 }

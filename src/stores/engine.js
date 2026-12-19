@@ -490,14 +490,18 @@ class StoreChangedError extends Error {
     }
 }
 function isRetryableStatus(status) {
-    return status === 429 || status >= 500;
+    return status === 408 || status === 429 || status >= 500;
 }
-async function fetchWithRetry(input, init, delays = RETRY_DELAYS_MS, waitFn = wait) {
+async function fetchWithRetry(input, init, delays = RETRY_DELAYS_MS, waitFn = wait, timeout) {
     let lastFailure = null;
     for(let attempt = 0;; attempt++){
         try {
-            const response = await fetch(input, init);
+            init?.signal?.throwIfAborted();
+            const response = await fetch(input, timeout ? {...init,signal:timeout()} : init);
             if (!isRetryableStatus(response.status) || attempt >= delays.length) return response;
+            // A longer server cooldown takes precedence over our short retry window.
+            const after=response.headers?.get?.('retry-after');
+            if(after && (Number(after)*1000 > delays[attempt] || !Number.isFinite(Number(after)) && Date.parse(after)-Date.now()>delays[attempt]))return response;
             await response.body?.cancel().catch(()=>undefined);
             lastFailure = `${describeUrl(input)} answered ${response.status}`;
         } catch (error) {
@@ -683,36 +687,6 @@ function formatEpicFreeGame(game, future) {
     };
 }
 const STEAM_GAMES_URL = "https://store.steampowered.com/search/?sort_by=Price_ASC&maxprice=free&category1=998&specials=1&ndl=1";
-function addToCartInMainWorld(appId) {
-    const fn = window.addToCart || window.AddToCart || window.g_cartAddToCart || window.g_AddToCart;
-    if (typeof fn === "function") {
-        try {
-            fn(appId);
-            return true;
-        } catch (e) {
-            console.error("addToCart call failed:", e);
-            return false;
-        }
-    }
-    const el = document.querySelector(`div.btn_addtocart a[href^="javascript:addToCart(${appId})"]`);
-    if (el) {
-        el.dispatchEvent(new MouseEvent("mousedown", {
-            bubbles: true,
-            cancelable: true
-        }));
-        el.dispatchEvent(new MouseEvent("mouseup", {
-            bubbles: true,
-            cancelable: true
-        }));
-        el.dispatchEvent(new MouseEvent("click", {
-            bubbles: true,
-            cancelable: true
-        }));
-        return true;
-    }
-    console.warn("No addToCart function or button found for", appId);
-    return false;
-}
 const GOG_HOME_URL = "https://www.gog.com/";
 const GOG_STATUS_URL = "https://www.gog.com/giveaway/status";
 const GOG_CLAIM_URL = "https://www.gog.com/giveaway/claim";

@@ -56,22 +56,31 @@ function combine(games){
  }
  return [...seen.values()];
 }
-async function readSmall(url,init={},xml=false){
+const epicMobileHome='https://egs-platform-service.store.epicgames.com/api/v2/public/discover/home';
+async function readSmall(url,init={},xml=false,read=fetch){
+ // This first-party response contains the whole mobile storefront, including
+ // artwork metadata. Enforce the limit on decoded bytes even with compression.
+ const limit=String(url).startsWith(epicMobileHome+'?')?2*1024*1024:512*1024;
  // Epic's own catalog can use its store session. Third-party feeds stay anonymous.
  const credentials=url==='https://store.epicgames.com/graphql'?'include':'omit';
- const r=await fetch(url,{...init,credentials,redirect:'error',referrerPolicy:'no-referrer',signal:scanTimeout(6500)});
- if(!r.ok||Number(r.headers?.get('content-length'))>524288)throw Error('Feed unavailable');
+ const options={...init,credentials,redirect:'error',referrerPolicy:'no-referrer'};
+ const r=await read(url,{...options,signal:scanTimeout(6500)});
+ if(!r.ok||Number(r.headers?.get('content-length'))>limit)throw Error('Feed unavailable');
  if(!r.body?.getReader)return xml?r.text():r.json();
  const reader=r.body.getReader(),decoder=new TextDecoder();
  let size=0,text='';
  while(true){
   const {done,value}=await reader.read();
   if(done)break;
-  if((size+=value.byteLength)>524288){await reader.cancel();throw Error('Oversize')}
+  if((size+=value.byteLength)>limit){await reader.cancel();throw Error('Oversize')}
   text+=decoder.decode(value,{stream:true});
  }
  text+=decoder.decode();
  return xml?text:JSON.parse(text);
+}
+// Retry first-party catalog queries, keeping optional feed requests short.
+function readCatalog(url,init){
+ return readSmall(url,init,false,(address,options)=>storeRead(address,options,6500));
 }
 async function sources(enabled,force=false,save=true){
  const {discovery,extraFeeds=true,loot=false}=await local.get({discovery:null,extraFeeds:true,loot:false});
@@ -100,13 +109,13 @@ async function steamSearch(dlc=false){
  url.pathname='/search/results/';
  if(dlc)url.searchParams.set('category1','21');
  url.searchParams.set('json','1');
- const payload=await readSmall(url.href,{cache:'no-store'});
- if(!Array.isArray(payload?.items))throw Error('Steam search');
+ const payload=await readCatalog(url.href,{cache:'no-store'});
+ if(!Array.isArray(payload?.items))throw new StoreChangedError('Steam search');
  const games=[];
  for(const item of payload.items){
   const key=item.logo?.match(/\/apps\/(\d+)\//)?.[1];
   const route=offerLink('Steam','https://store.steampowered.com/app/'+key+'/');
-  if(!route||typeof item.name!=='string'||!item.name.trim())throw Error('Steam format');
+  if(!route||typeof item.name!=='string'||!item.name.trim())throw new StoreChangedError('Steam format');
   if(dlc?isSteamDlc(item.name):isFullGame(item.name))games.push({...route,title:item.name,img:item.logo,dlc});
  }
  return games;
@@ -119,55 +128,23 @@ async function steamHints(games,hints){
   if(--budget<0)break;
   try{
    const data=await readSmall('https://store.steampowered.com/api/appdetails?appids='+h.key+'&filters=basic,price_overview');
-   const app=data[h.key]?.data,p=app?.price_overview;
-   if(app?.type==='game'&&String(app.steam_appid)===h.key&&p?.initial>0&&p.final===0&&p.discount_percent===100&&isFullGame(app.name))
+   const app=data[h.key]?.data;
+   if(app?.type==='game'&&String(app.steam_appid)===h.key&&steamFreePrice(app)&&isFullGame(app.name))
     unique.set(h.key,{...offerLink('Steam','https://store.steampowered.com/app/'+h.key+'/'),title:app.name,end:h.end});
   }catch{/* Keep unconfirmed leads in Radar only. */}
  }
  return [...unique.values()];
 }
-// Runs only in an already open Epic storefront tab. Only a country code leaves the page.
-function readEpicStoreCountry(){
- if(location.origin!=='https://store.epicgames.com')return null;
- const header=document.querySelector('egs-navigation');
- if(header?.getAttribute('isloggedin')!=='true')return null;
- const valid=value=>typeof value==='string'&&/^[a-z]{2}$/i.test(value);
- for(const key of ['country-code','country','data-country-code']){
-  const value=header.getAttribute(key);
-  if(valid(value))return value.toUpperCase();
- }
- // Browser performance entries can include the storefront's public catalog requests.
- // Ignore unrelated requests and ambiguous results.
- const countries=new Set();
- for(const entry of performance.getEntriesByType('resource')){
-  if(!['fetch','xmlhttprequest'].includes(entry.initiatorType))continue;
-  try{
-   const url=new URL(entry.name);
-   let code;
-   if(url.origin==='https://store-site-backend-static-ipv4.ak.epicgames.com'&&url.pathname==='/freeGamesPromotions'){
-    code=url.searchParams.get('country');
-   }else if(url.origin===location.origin&&url.pathname==='/graphql'){
-    code=JSON.parse(url.searchParams.get('variables'))?.country;
-   }
-   if(valid(code))countries.add(code.toUpperCase());
-  }catch{}
- }
- return countries.size===1?[...countries][0]:null;
-}
 async function resolveEpicCountry(prefs){
  const selected=epicCountryCode(prefs.epicCountry);
  if(selected)return selected;
- try{
-  const tabs=await chrome.tabs.query({url:'https://store.epicgames.com/*',discarded:false,status:'complete'});
-  const tab=tabs.filter(t=>t.id&&storeOf(t.url)==='Epic Games')
-   .sort((a,b)=>Number(!!b.active)-Number(!!a.active)||(b.lastAccessed||0)-(a.lastAccessed||0))[0];
-  if(tab){
-   const [answer]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:readEpicStoreCountry});
-   const country=epicCountryCode(answer?.result);
-   if(country)return country;
-  }
- }catch{/* The tab may have closed or navigated. */}
- return deviceCountry();
+ const tabs=await chrome.tabs.query({url:'https://store.epicgames.com/*',discarded:false,status:'complete'}).catch(()=>[]);
+ tabs.sort((a,b)=>Number(!!b.active)-Number(!!a.active)||(b.lastAccessed||0)-(a.lastAccessed||0));
+ for(const tab of tabs){
+  const country=await captureEpicCountry(tab);
+  if(country)return country;
+ }
+ return automaticEpicCountry(prefs);
 }
 function epicMarketAllowed(offer,country){
  const allow=offer?.countriesWhitelist,deny=offer?.countriesBlacklist;
@@ -196,7 +173,7 @@ async function epicSales(country){
  const games=[];
  let start=0;
  for(let page=0;page<5&&!interrupted();page++){
-  const data=await readSmall('https://store.epicgames.com/graphql',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:saleQuery,variables:{country,count:40,start}})});
+  const data=await readCatalog('https://store.epicgames.com/graphql',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:saleQuery,variables:{country,count:40,start}})});
   const result=data?.data?.Catalog?.searchStore;
   if(!Array.isArray(result?.elements))throw new StoreChangedError('Epic search');
   for(const g of result.elements){
@@ -218,22 +195,30 @@ async function epicSales(country){
 }
 function mobileGames(data,platform,now=Date.now(),country=null){
  if(!Array.isArray(data?.data))throw new StoreChangedError('Epic mobile');
- const shelf=data.data.find(s=>s?.type==='freeGame');
- if(!shelf)return [];
- if(!Array.isArray(shelf.offers))throw new StoreChangedError('Epic mobile');
+ const shelves=data.data.filter(s=>s?.type==='freeGame');
+ if(shelves.some(s=>!Array.isArray(s.offers)))throw new StoreChangedError('Epic mobile');
  const games=[];
- for(const {content:c} of shelf.offers){
+ for(const {content:c} of shelves.flatMap(s=>s.offers)){
   if(country&&!epicMarketAllowed(c,country))continue;
+  if(c?.systemSpecs?.platform&&String(c.systemSpecs.platform).toLowerCase()!==platform)continue;
   const key=c?.mapping?.slug?.trim(),title=c?.title?.trim();
   if(!isFullGame(title)||!/^[\w-]+$/.test(key||'')||!Array.isArray(c.purchase))continue;
   const at=x=>x.purchaseStateEffectiveDate?Date.parse(x.purchaseStateEffectiveDate):0;
-  const states=c.purchase.filter(x=>Number.isFinite(at(x))).sort((a,b)=>at(a)-at(b));
-  const current=states.filter(x=>at(x)<=now+30000).at(-1);
-  if(current?.purchaseType!=='Claim'||current.price?.decimalPrice!=null&&Number(current.price.decimalPrice)!==0||at(current)>now&&states.indexOf(current)>0)continue;
+  if(c.purchase.some(x=>!x||!Number.isFinite(at(x))))continue;
+  const states=[...c.purchase].sort((a,b)=>at(a)-at(b));
+  const current=states.filter(x=>at(x)<=now).at(-1);
+  if(current?.purchaseType!=='Claim')continue;
+  const price=current.price?.decimalPrice;
+  const zero=price===0||typeof price==='string'&&/^0+(?:\.0+)?$/.test(price);
+  if(price!=null&&!zero)continue;
   const next=states[states.indexOf(current)+1];
-  const end=Date.parse(current.discount?.discountEndDate||next?.purchaseStateEffectiveDate);
-  if(!Number.isFinite(end)||end<=now)continue;
-  games.push({key,title,end,mobile:platform,img:c.media?.card16x9?.imageSrc||c.media?.appIcon?.imageSrc,url:withEpicEnglishLocale(EPIC_PRODUCT_BASE+'/p/'+key)});
+  const bounds=[current.discount?.discountEndDate,next?.purchaseStateEffectiveDate].filter(v=>v!=null).map(v=>Date.parse(v));
+  if(bounds.some(t=>!Number.isFinite(t)||t<=now))continue;
+  // Some live releases have a single zero-price Claim and no end date.
+  // Keep this evidence valid for this scan only. Never display an invented deadline.
+  if(!bounds.length&&(!zero||current.offerLifecycleState!=='Release'||!at(current)))continue;
+  const timing=bounds.length?{end:Math.min(...bounds)}:{verifyUntil:now+20*60000};
+  games.push({key,title,...timing,mobile:platform,img:c.media?.card16x9?.imageSrc||c.media?.appIcon?.imageSrc,url:withEpicEnglishLocale(EPIC_PRODUCT_BASE+'/p/'+key)});
  }
  return games;
 }
@@ -249,15 +234,18 @@ async function epicDiscover(hints=[]){
  if(prefs.epicSalesOn)jobs.push(['Epic −100%',epicSales(country)]);
  for(const platform of ['android','ios']){
   if(!prefs[platform])continue;
-  const url='https://egs-platform-service.store.epicgames.com/api/v2/public/discover/home?count=10&country='+country+'&locale=en&platform='+platform+'&start=0&store=EGS';
+  const url=epicMobileHome+'?count=10&country='+country+'&locale=en&platform='+platform+'&start=0&store=EGS';
   jobs.push([platform,chrome.permissions.contains(accessFor('Mobile')).then(ok=>{
    if(!ok)throw Error('Permission');
-   return readSmall(url).then(data=>mobileGames(data,platform,Date.now(),country));
+   return readCatalog(url,{cache:'no-store'}).then(data=>mobileGames(data,platform,Date.now(),country));
   })]);
  }
  const results=await Promise.allSettled(jobs.map(j=>j[1]));
  const seen=new Map();
- for(const r of results)if(r.status==='fulfilled')for(const g of r.value)if(!seen.has(g.key)||seen.get(g.key).upcoming)seen.set(g.key,g);
+ for(const r of results)if(r.status==='fulfilled')for(const g of r.value){
+  const id=g.mobile?g.mobile+':'+g.key:g.key;
+  if(!seen.has(id)||seen.get(id).upcoming)seen.set(id,g);
+ }
  if(prefs.epicSalesOn&&results[1]?.status==='rejected'){
   let budget=4;
   for(const h of hints){
@@ -300,12 +288,52 @@ function steamPageScore(html){
  }
  return fallback;
 }
-async function steamScore(key){
+// Read only the game-specific JSON array. Never execute Steam's page scripts.
+function steamTraits(html,key){
+ const clean=storeMarkup(html);
+ if(!/<html\b[^>]*\blang=["']en["']/i.test(clean)||!/\bapphub_AppName\b/.test(clean))return null;
+ const modal=html.match(/\bInitAppTagModal\(\s*(\d+),\s*(\[[^\r\n]*?\])\s*,/);
+ if(modal?.[1]!==String(key))return null;
+ try{
+  const tags=JSON.parse(modal[2]).map(item=>item.tagid);
+  if(!tags.every(Number.isInteger))return null;
+  return {tags,ai:/<h[1-4]\b[^>]*>\s*AI[- ]Generated Content Disclosure\s*<\/h[1-4]>/i.test(clean)};
+ }catch{return null}
+}
+async function steamFilter(game,prefs){
+ if(game.dlc||game.owned)return false;
+ const {steamSkipAI,steamSkipMature,steamMinimum}=prefs;
+ const tags=prefs.steamSkipTags.filter(id=>Number.isInteger(id)&&Object.hasOwn(steamTags,id));
+ if(steamSkipMature){
+  const ids=game.steamInfo?.content_descriptors?.ids;
+  if(!Array.isArray(ids)||String(game.steamInfo.steam_appid)!==game.key)return 'contentUnknown';
+  if(ids.length)return 'skipMature';
+ }
+ let page;
+ if(steamSkipAI||tags.length){
+  if(!/^[1-9]\d{0,9}$/.test(game.key))return 'contentUnknown';
+  try{
+   page=await (await request('https://store.steampowered.com/app/'+game.key+'/?l=english')).text();
+   const traits=steamTraits(page,game.key);
+   if(!traits)return 'contentUnknown';
+   if(steamSkipAI&&traits.ai)return 'skipAI';
+   const match=tags.find(id=>traits.tags.includes(id));
+   if(match)return match;
+  }catch{return 'contentUnknown'}
+ }
+ if(Number.isInteger(steamMinimum)&&steamMinimum>0){
+  try{
+   game.score=await steamScore(game.key,page);
+   if(game.score===null||game.score<steamMinimum)return 'rating';
+  }catch{game.score='unavailable'}
+ }
+ return false;
+}
+async function steamScore(key,html){
  if(!/^[1-9]\d{0,9}$/.test(key))throw Error('Steam');
  const root='https://store.steampowered.com';
  try{
-  const page=await request(root+'/app/'+key+'/');
-  const score=steamPageScore(await page.text());
+  const score=steamPageScore(html??await (await request(root+'/app/'+key+'/')).text());
   if(score!==null)return score;
  }catch{}
  const data=await readSmall(root+'/appreviews/'+key+'?json=1&language=all&purchase_type=all&num_per_page=0');

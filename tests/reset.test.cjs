@@ -13,7 +13,7 @@ const ctx={URL,AbortController,importScripts(){},chrome:{
  alarms:{onAlarm:event,get:async k=>alarms.get(k),clear:async k=>alarms.delete(k),create:async(k,v)=>alarms.set(k,v)}
 }};
 vm.createContext(ctx);
-for(const n of ['config','worker'])vm.runInContext(script(n),ctx);
+for(const n of ['config','claims','worker'])vm.runInContext(script(n),ctx);
 const reset=url=>new Promise(reply=>message('reset-data',{url},reply));
 (async()=>{
  assert.equal(await reset('https://example.com/'),false);

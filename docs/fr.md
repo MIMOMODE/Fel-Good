@@ -8,6 +8,14 @@ Fel Good vérifie les offres gratuites de Steam, Epic Games et GOG avec les comp
 
 Les captures utilisent des données de démonstration.
 
+## Choisir ses jeux et conserver son historique
+
+Dans **Paramètres → Steam**, vous pouvez exclure les jeux signalant l’utilisation de l’IA, les contenus pour adultes ou certains tags. Les jeux écartés et ceux dont le contenu reste inconnu sont toujours accessibles individuellement dans Radar. Activez les notifications de bureau pour recevoir un résumé après la collecte.
+
+Dans **Historique**, cliquez sur **Exporter CSV** pour enregistrer tous les résultats du filtre, même ceux qui ne sont pas affichés. Les dates du fichier sont en UTC. La version 1.3.0 compresse les données après vérification. Les versions plus anciennes ne peuvent pas relire cet historique.
+
+Sur Epic, si **Obtenir** n’apparaît pas, Fel Good peut actualiser la fiche une fois. La collecte périodique peut refaire un essai dans les trois heures le dernier jour de l’offre. Une indisponibilité dans votre pays reste associée à l’offre et au pays concerné.
+
 ## Installer dans Chrome
 
 1. Téléchargez **Fel-Good-chrome.zip** et décompressez-le dans un dossier que vous garderez. Chrome continuera à lire les fichiers dans ce dossier.
@@ -41,7 +49,11 @@ Le bouton à curseurs ouvre les paramètres. Vous pouvez, par exemple, garder le
 
 Dans **Paramètres → Steam**, activez **Récupérer aussi les DLC** pour inclure les extensions dans les collectes manuelles et programmées. Cette option est désactivée par défaut. Fel Good récupère uniquement les DLC offerts à conserver si vous possédez déjà le jeu de base. La note minimale s’applique aux jeux. Radar signale les jeux de base manquants.
 
-Fel Good compare les identifiants des offres à votre bibliothèque Steam avant de consulter les avis ou d’ouvrir un onglet produit. Si la bibliothèque est inaccessible, il attend la prochaine vérification. La liste complète reste en mémoire le temps du passage.
+La collecte automatique utilise votre session Steam sans clé API. Les [règles de Steam](https://store.steampowered.com/agreement/?l=french#4) interdisent l’automatisation et prévoient des restrictions de compte. Vous pouvez désactiver Steam dans Collecte.
+
+Fel Good vérifie la bibliothèque avant de consulter les avis ou d’ouvrir un onglet. Si nécessaire, un onglet temporaire envoie le formulaire de licence gratuite du jeu. Si la réponse se perd, Fel Good vérifie à nouveau la bibliothèque sans renvoyer la demande. Le jeu apparaît dans l’historique après confirmation.
+
+Après un échec, la collecte automatique peut attendre 24 h avant de réessayer la même offre. Les autres jeux restent éligibles. Pour réessayer plus tôt, cliquez sur **Récupérer**.
 
 Si Steam affiche « à vérifier en boutique », cliquez sur le message pour voir le titre et la raison. Le rapport à copier contient un code de diagnostic sans le titre ni le lien. Après une mise à jour, cliquez sur **Récupérer** à côté de Steam pour actualiser le dernier résultat.
 
@@ -49,7 +61,7 @@ Pour Epic Games et IndieGala, Fel Good utilise les ajouts confirmés dans ce pro
 
 ## Pays de la boutique Epic Games
 
-Dans **Paramètres → Epic Games → Pays de la boutique**, laissez **Automatique**. Fel Good cherche le pays indiqué dans un onglet Epic déjà ouvert et connecté. À défaut, il utilise le fuseau horaire de l’appareil, puis la région explicitement indiquée dans les langues du navigateur. Une interface en français peut ainsi consulter le catalogue algérien à Alger et le catalogue français à Paris.
+Dans **Paramètres → Epic Games → Pays de la boutique**, laissez **Automatique**. Fel Good conserve dans ce profil le dernier pays confirmé par Epic lorsque vous êtes connecté. La collecte garde ce pays après la fermeture de l’onglet et le redémarrage du navigateur. Une nouvelle détection valide le remplace. Avant la première détection, Fel Good utilise le fuseau horaire de l’appareil, puis la région précisée dans les langues du navigateur.
 
 Si le pays est incorrect, choisissez celui de votre boutique et actualisez Radar. Seules les recherches de ce profil changent. Votre compte Epic reste intact. Epic décide si l’offre est accessible.
 

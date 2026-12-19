@@ -63,7 +63,27 @@ The screenshots use sample games and sign-in states. **History** records confirm
 
 Check which account is active before enabling automatic code redemption. Some codes can be used only once. Legacy Games uses the email address you enter in Settings. Leave it empty to handle that step yourself.
 
+## Choosing which games to keep
+
+Under **Settings → Steam**, choose a minimum rating, skip games with an AI disclosure or mature content, and pick any of 14 tags to exclude. A single matching tag is enough. These preferences apply to games during scheduled runs, **Claim all** and store-wide checks. When a content filter is active and Steam leaves out the details needed to check it, Fel Good leaves the title in Radar.
+
+To make an exception, use **Claim now** next to that title in Radar. Fel Good checks the current offer, ownership and price again. The exception applies only to that game. DLC still requires its base game.
+
+## Compact history and alerts
+
+Open **History** and filter by store or search for a title. **Export CSV** downloads every match, including entries beyond the first 25. Clear the filters to export the whole game and DLC history. Dates in the panel use local time. CSV timestamps use UTC. Wheel results stay in their own section.
+
+Version 1.3.0 compresses confirmed claims by store when this saves space. It reads each group back before clearing the old entries. No game count limit applies. The last six scan summaries are kept separately for troubleshooting. Older versions cannot read the compressed format.
+
+Enable desktop notifications in **Settings** to receive a summary of additions or problems after a game check. The browser asks for permission only when you switch them on. The summary omits game names and codes. Open a store warning for details. Repeated unfamiliar responses can trigger **Store changed**.
+
 ## Steam DLC and repeat checks
+
+With Steam and auto-claim enabled, Fel Good uses your existing Steam store session while the browser is running. No API key is required. [Steam’s rules on automation](https://store.steampowered.com/agreement/?l=english#4) allow Valve to restrict or close accounts. Turn off Steam in Collect if you want to avoid automated requests to Steam.
+
+Fel Good tries a background request first. If the offer needs its store page, a temporary tab can submit the matching free license form. Fel Good waits for the game to appear in your library before adding it to History. If Steam stops responding after submission, Fel Good checks ownership again without repeating that request.
+
+Scheduled collections wait up to 24 hours before trying the same unsuccessful offer again. Other games remain eligible. **Claim now** allows an earlier attempt and still checks price and ownership. The delay applies to games and DLC. Wheels keep their own daily limits.
 
 Turn on **Settings → Steam → Claim free DLC** to include add-ons in manual and scheduled collections. This option is off by default. Fel Good claims DLC only when it’s free to keep and you own the base game on Steam. Radar shows which DLC needs a base game. History lists each new DLC after Steam confirms it.
 
@@ -73,11 +93,17 @@ Epic Games and IndieGala use confirmed claims saved in this browser profile. If 
 
 ## Epic Games store country
 
-Leave **Settings → Epic Games → Store country** on **Automatic**. Fel Good checks for a country code in an open, signed-in Epic store tab. If none is available, it uses your device’s time zone, then an explicit region in your browser language settings. For example, a French-language browser in Algiers can search the Algerian catalog.
+If the Get button does not appear, Fel Good can reload the same product once before checkout. Checkout can take up to two minutes, with a separate wait for confirmation. With interactive checks enabled, complete the verification yourself on that page. Fel Good resumes when the check clears.
+
+An explicit country restriction is remembered for that market and promotion. If Get stays missing during the last day, a periodic schedule allows another attempt within three hours, sooner near expiry. It stops scheduling extra attempts in the final 30 minutes. This extra check never retries an uncertain order. Pausing automatic collection also stops these checks.
+
+Leave **Settings → Epic Games → Store country** on **Automatic**. Open the Epic store while signed in once. Fel Good remembers the last country code confirmed by Epic in this browser profile. Scheduled checks keep using it after the tab closes and after the browser restarts. When Epic reports another country, the next detection replaces the old code. Before the first confirmed country, Fel Good uses the device time zone, then an explicit region in your browser language settings.
 
 If the detected country is wrong, select the country of your Epic store. The choice stays in this browser profile. It changes which offers Fel Good searches for and leaves your Epic account untouched. Refresh Radar after changing it. Epic still decides whether you can claim an offer.
 
 The same country applies to weekly giveaways, limited-time discounts and mobile offers. If Epic’s sale search fails, Fel Good only checks extra listings tagged for the selected country. Offers can be missing during a store outage. Radar flags the unavailable source.
+
+Some Android and iOS releases appear on Epic’s free games shelf without an end date. Fel Good checks the live offer again before a claim. It requires a released game, an active Claim option and an explicit price of zero for these listings. Radar leaves the expiry blank when Epic supplies none.
 
 ## Daily wheels
 
@@ -112,7 +138,7 @@ When the wheel stops, Fel Good shows the selected prize in Collect and keeps the
 
 ## Updates and privacy
 
-**Chrome still shows the previous version after you replaced the files?** Open `chrome://extensions` and click **Reload** on the Fel Good card. Keep the same folder and browser profile. The [revised 1.2.4 release](https://github.com/MIMOMODE/Fel-Good/releases/tag/v1.2.4) includes the updater fix. If you already installed the first 1.2.4 ZIP, extract the revised ZIP over the same folder and reload once. Back up any local edits first.
+**Chrome still shows the previous version after you replaced the files?** Open `chrome://extensions` and click **Reload** on the Fel Good card. Keep the same folder and browser profile.
 
 **Coming from 1.2.1 or earlier?** Extract the Chrome ZIP over your existing Fel Good folder and click **Reload** on its card in `chrome://extensions` once. Leave Developer mode on. Keeping the same folder and profile preserves your settings and history.
 

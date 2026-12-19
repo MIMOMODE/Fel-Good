@@ -8,7 +8,13 @@ const gog='<script id="gogcom-store-state" type="application/json">'+JSON.string
 const data={epicCountry:'FR'},event={addListener(){}};
 let url,opened=0,closed=0,steam=false,order=false,got=false,gogOwned=false,total='Total\n$0.00',discount='-100%',final='$0.00';
 const answer=body=>({ok:true,json:async()=>body,text:async()=>typeof body==='string'?body:JSON.stringify(body)});
-const env={MouseEvent:class{constructor(type){this.type=type}},URL,console,AbortController,AbortSignal,setTimeout:f=>f(),importScripts(){},window:{},location:{},fetch:async(u)=>{
+const env={MouseEvent:class{constructor(type){this.type=type}},URL,URLSearchParams,
+ FormData:class{*[Symbol.iterator](){yield ['sessionid','sample'];yield ['subid','811']}},
+ console,AbortController,AbortSignal,setTimeout:f=>f(),importScripts(){},window:{},location:{},fetch:async(u,options)=>{
+ if(u==='https://store.steampowered.com/freelicense/addfreelicense/811'){
+  assert.equal(options.method,'POST');assert.equal(options.body.get('subid'),'811');
+  steam=true;return answer({});
+ }
  if(u.includes('freeGamesPromotions'))return answer(catalog(epic));
  if(u.includes('/giveaway/'))u=new URL(u).pathname;
  if(u.includes('www.gog.com'))return answer(gog);
@@ -18,20 +24,22 @@ const env={MouseEvent:class{constructor(type){this.type=type}},URL,console,Abort
  throw Error(u);
 }};
 const button=(innerText,click)=>({innerText,textContent:innerText,dispatchEvent:e=>{if(e.type==="click")click()},click,getAttribute:()=>'',getClientRects:()=>[1]});
-const price={querySelector:s=>s==='.discount_pct'?{textContent:discount}:s==='.discount_final_price'?{textContent:final}:button('Add to Account',()=>steam=true)};
+const price={querySelector:s=>s==='.discount_pct'?{textContent:discount}:s==='.discount_final_price'?{textContent:final}:
+ {innerText:'Add to Account',getAttribute:()=>'javascript:addToCart(811);'}};
+const form={getAttribute:key=>key==='method'?'POST':'/freelicense/addfreelicense/811'};
 const modal={innerText:'',querySelector:()=>null,querySelectorAll:()=>[button('Place Order',()=>order=true)]};
 env.document={
- title:'Exemple',body:{innerText:''},
- querySelector:s=>s.includes('dialog')?(got?modal:null):s==='#global_actions'?{querySelector:()=>true}:['#account_pulldown','#search_result_container'].includes(s)?true:null,
+ title:'Exemple',body:{innerText:''},baseURI:'https://store.steampowered.com/app/4/',
+ querySelector:s=>s==='form[name="add_to_cart_811"]'?form:s.includes('dialog')?(got?modal:null):s==='#global_actions'?{querySelector:()=>true}:['#account_pulldown','#search_result_container'].includes(s)?true:null,
  querySelectorAll:s=>s.includes('search_result_row')?[{href:'https://store.steampowered.com/app/4/test',querySelector:()=>({textContent:'Exemple'})}]:
- s.includes('game_area_purchase_game')?[{querySelector:()=>price}]:
+ s.includes('game_area_purchase_game')?[{querySelector:s=>s==='.game_purchase_discount_quantity'?{textContent:'Free to keep'}:price}]:
  s.includes('sidebarBuyButton')?[button(order?'In Library':'Get',()=>got=true)]:[]
 };
 env.chrome={storage:{local:{get:async d=>({...d,...data}),set:async d=>Object.assign(data,d),onChanged:event}},
  action:{setBadgeText(){}},runtime:{onMessage:event,onStartup:event,onInstalled:event},alarms:{onAlarm:event},
  tabs:{create:o=>{url=o.url;env.location=new URL(url);opened++;return {id:1}},get:()=>({url,status:'complete'}),remove:()=>closed++},
  scripting:{executeScript:async o=>[{result:o.func?await o.func(...o.args):true}]}};
-vm.createContext(env);vm.runInContext(source('config')+'\n'+source('epic-region')+'\n'+source('extras')+'\n'+source('radar')+'\n'+source('silent')+'\n'+source('discovery')+'\n'+source('engine')+'\n'+source('stores')+'\n'+source('worker'),env);
+vm.createContext(env);vm.runInContext(source('config')+'\n'+source('claims')+'\n'+source('epic-region')+'\n'+source('extras')+'\n'+source('radar')+'\n'+source('silent')+'\n'+source('discovery')+'\n'+source('engine')+'\n'+source('stores')+'\n'+source('worker'),env);
 (async()=>{
  for(const t of ['Total\n$0.00','Total: 0,00 €','Order total\nFree'])assert(env.zeroTotal(t));
  for(const t of ['Total $1.00','Total\n$0.01','0','Subtotal $0.00','Total $0\nTotal $9'])assert(!env.zeroTotal(t));
@@ -47,16 +55,16 @@ vm.createContext(env);vm.runInContext(source('config')+'\n'+source('epic-region'
  assert.equal(env.epicStep('example',Date.now()+60000,'submitted'),'framePending');
  assert.equal(frame.loading,'eager');
  env.document.querySelectorAll=query;got=true;order=true;
- const count=()=>Object.keys(data).filter(k=>k.startsWith('jeu:')).length;
- assert.equal(count(),3);assert.equal(opened,closed);
+ const count=async()=>(await env.readHistory(data)).length;
+ assert.equal(await count(),3);assert.equal(opened,closed);
  assert.equal(env.readEpicLoginState({querySelector:()=>({getAttribute:()=> 'false'})}),false);
  assert.equal(env.readEpicPage({title:'Just a moment...'}).kind,'securityCheck');
  assert.equal(env.parseSteamOwnedApps({rgOwnedApps:['4']}),null);
  assert.equal(env.epicList(catalog(epic),Date.parse('2100-01-01')).length,0);
- await env.check();assert.equal(count(),3);
+ await env.check();assert.equal(await count(),3);
  for(const s of ['Steam','GOG','Epic Games'])assert.match(data[s].text,/Déjà/);
  // A different account must recheck the same Epic offer.
- data['recheckAfter:Epic Games']=data['jeu:Epic Games:example'].claimed;
+ data['recheckAfter:Epic Games']=(await env.readHistory(data)).find(g=>g.shop==='Epic Games').claimed;
  order=false;got=false;steam=false;discount='-90%';modal.innerText='Total $9.99';
  await env.check();assert(!order&&!steam);assert.match(data.Steam.text,/vérifier/);
  assert.equal(data['Epic Games'].issues[0].reason,'Total gratuit non confirmé');
@@ -108,7 +116,7 @@ vm.createContext(env);vm.runInContext(source('config')+'\n'+source('epic-region'
  assert.equal(step,2);
  field.value='';step=0;env.document.body.innerText='Test Game • subscription $4.99';
  assert.equal(await env.submitFreeCode('Windows',fake,'Test Game'),false);assert.equal(step,1);
- const statusBefore=count();
+ const statusBefore=await count();
  data.enabled=['Prime Gaming','Microsoft'];
  env.chrome.permissions={contains:async()=>true};
  env.chrome.storage.local.remove=async id=>{delete data[id]};
@@ -117,14 +125,14 @@ vm.createContext(env);vm.runInContext(source('config')+'\n'+source('epic-region'
  env.claim=async()=>({redeem:true,code:fake});
  env.activate=async()=>false;
  await env.scan('Prime Gaming');
- assert.equal(count(),statusBefore);
+ assert.equal(await count(),statusBefore);
  assert(!JSON.stringify(data).includes(fake));
  assert(data['attente:'+gamePrime.key]);
  data['attente:'+gamePrime.key].attempted=0;
  env.background=async()=>fake;
  env.activate=async(target,key)=>target==='Microsoft'&&key===fake;
  await env.retryCodes();
- assert.equal(count(),statusBefore+1);
+ assert.equal(await count(),statusBefore+1);
  assert(!data['attente:'+gamePrime.key]);assert(!JSON.stringify(data).includes(fake));
  const game={type:'Game',status:'Active',title:'Example',platforms:'Itch.io',gamerpower_url:'https://www.gamerpower.com/example'};
  assert.equal(env.radarGames([game,{...game,title:'Example DLC'},{...game,type:'Loot'},{...game,gamerpower_url:'https://example.org/'}]).length,1);

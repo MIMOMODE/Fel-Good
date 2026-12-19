@@ -1,3 +1,4 @@
+// Chrome unpacked releases. Keep this path distinct from both 1.2.4 installers.
 function sameContent(first,second){
  return first.length===second.length&&first.every((b,i)=>b===second[i]);
 }

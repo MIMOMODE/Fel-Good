@@ -64,8 +64,9 @@
 <select id="history-store" aria-label="Filtrer par boutique"></select>
 <input id="search" type="search" placeholder="Rechercher un jeu" aria-label="Rechercher un jeu ou une boutique">
 </div>
-<div class="results"><span id="matches" role="status"></span><button id="reset-history" hidden>Effacer les filtres</button></div>
+<div class="results"><span id="matches" role="status"></span><button id="reset-history" hidden>Effacer les filtres</button><button id="export-history" data-t="exportCsv" disabled></button></div>
 <div id="list"></div>
+<button id="more-history" data-t="moreHistory" hidden></button>
 <section id="wheel-log" aria-labelledby="wheel-log-title">
  <div class="title"><h2 id="wheel-log-title" data-t="wheelTitle" tabindex="-1">Roues</h2><button id="wheel-back" data-t="home">Collecte</button></div>
  <div id="wheel-list"></div>
@@ -73,11 +74,17 @@
 </main>
 <main id="options" hidden>
 <div class="view-title"><h1 data-t="settingsTab">Paramètres</h1><select id="language" aria-label="Langue"></select></div>
+<label class="notify-setting"><span data-t="notifyResults"></span><input type="checkbox" id="notify"></label>
 <section class="preferences">
  <div class="store-options" data-shop="Steam">
  <h2>Steam</h2>
+ <small data-t="steamAutomationNote"></small>
  <label><span data-t="steamMinRatingLabel">Note min.</span><select id="steamMinimum"></select></label>
  <small data-t="steamMinRatingTooltip"></small>
+ <label><span data-t="skipAI"></span><input type="checkbox" id="steamSkipAI"></label>
+ <label><span data-t="skipMature"></span><input type="checkbox" id="steamSkipMature"></label>
+ <details id="tag-filters"><summary><span data-t="skipTags"></span> <span id="tags-count"></span></summary><div id="steam-tags"></div></details>
+ <small data-t="skipHelp"></small>
  <label><span data-t="steamDlcLabel"></span><input type="checkbox" id="steamDlc" aria-describedby="steam-dlc-note"></label>
  <small id="steam-dlc-note" data-t="steamDlcHint"></small>
  </div>
@@ -119,6 +126,7 @@
 </dialog>
 <dialog id="diagnostic" aria-labelledby="problem"><h2 id="problem"></h2>
 <p id="problem-help"></p><pre id="preview"></pre>
+<button id="copy-verification" hidden></button>
 <div class="actions"><button id="close-report" data-t="dialogClose"></button><button id="retry-shop" data-t="healthRetry"></button><button id="copy-report" data-t="pendingCopy"></button><a rel="noreferrer" target="_blank" id="github">GitHub ↗</a></div>
 </dialog>
 <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-copy">
@@ -129,4 +137,4 @@
  </div>
  <p id="reset-message" role="status" hidden></p>
  <div class="reset-actions"><button id="reset-back" autofocus>Annuler</button><button id="reset-confirm">Tout effacer</button></div>
-</dialog><script src="../config.js"></script><script src="../epic-region.js"></script><script src="radar.js"></script><script src="messages.js"></script><script src="panel.js"></script><script src="updates.js"></script><script src="wheels.js"></script><script src="options.js"></script></body></html>
+</dialog><script src="../config.js"></script><script src="../claims.js"></script><script src="../epic-region.js"></script><script src="radar.js"></script><script src="messages.js"></script><script src="panel.js"></script><script src="updates.js"></script><script src="wheels.js"></script><script src="options.js"></script></body></html>

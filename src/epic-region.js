@@ -274,3 +274,57 @@ function deviceCountry(zone=Intl.DateTimeFormat().resolvedOptions().timeZone,lan
  }
  return null;
 }
+
+// Runs only in an already open Epic storefront tab. Only a country code leaves the page.
+function readEpicStoreCountry(){
+ if(location.origin!=='https://store.epicgames.com')return null;
+ const header=document.querySelector('egs-navigation');
+ if(header?.getAttribute('isloggedin')!=='true')return null;
+ const valid=value=>typeof value==='string'&&/^[a-z]{2}$/i.test(value);
+ for(const key of ['country-code','country','data-country-code']){
+  const value=header.getAttribute(key);
+  if(valid(value))return value.toUpperCase();
+ }
+ // Browser performance entries can include the storefront's public catalog requests.
+ // Ignore unrelated requests and ambiguous results.
+ const countries=new Set();
+ for(const entry of performance.getEntriesByType('resource')){
+  if(!['fetch','xmlhttprequest'].includes(entry.initiatorType))continue;
+  try{
+   const url=new URL(entry.name);
+   let code;
+   if(url.origin==='https://store-site-backend-static-ipv4.ak.epicgames.com'&&url.pathname==='/freeGamesPromotions'){
+    code=url.searchParams.get('country');
+   }else if(url.origin===location.origin&&url.pathname==='/graphql'){
+    code=JSON.parse(url.searchParams.get('variables'))?.country;
+   }
+   if(valid(code))countries.add(code.toUpperCase());
+  }catch{}
+ }
+ return countries.size===1?[...countries][0]:null;
+}
+
+// Persist just the signed-in market. A manual selection, a stale catalog or
+// a time zone estimate must never replace a country supplied by Epic.
+function automaticEpicCountry(prefs){
+ return epicCountryCode(prefs.lastEpicCountry)||deviceCountry();
+}
+function effectiveEpicCountry(prefs){
+ return epicCountryCode(prefs.epicCountry)||automaticEpicCountry(prefs);
+}
+async function rememberEpicCountry(value){
+ const country=epicCountryCode(value);
+ if(!country)return null;
+ const storage=chrome.storage.local;
+ const data=await storage.get({enabled:defaults.enabled,lastEpicCountry:null});
+ if(!data.enabled.includes('Epic Games')||typeof resetting!=='undefined'&&resetting)return null;
+ if(data.lastEpicCountry!==country)await storage.set({lastEpicCountry:country});
+ return country;
+}
+async function captureEpicCountry(tab){
+ if(!tab?.id||tab.discarded||storeOf(tab.url)!=='Epic Games')return null;
+ try{
+  const [answer]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:readEpicStoreCountry});
+  return await rememberEpicCountry(answer?.result);
+ }catch{return null} // Navigation or a closed tab leaves the last good value intact.
+}

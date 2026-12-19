@@ -274,6 +274,10 @@ footer a{font-size:13px}
 #options,#library,#radar{min-height:490px;padding-top:12px}
 .view-title{gap:12px;margin-bottom:22px}
 .preferences{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;grid-auto-flow:column;gap:24px 40px}
+@media(min-width:701px){
+ .preferences:has([data-shop="Steam"][data-active=true]){grid-template-rows:auto auto 1fr}
+ .preferences [data-shop="Steam"][data-active=true]{grid-row:span 3}
+}
 .store-options{border-top:1px solid var(--line);padding-top:16px;min-width:0}
 .preferences h2{font-size:17px;margin-bottom:9px}
 .store-options[data-active=false]>:not(h2,.manage-shop){display:none!important}
@@ -423,3 +427,24 @@ html[dir=rtl] .detail b{overflow-wrap:anywhere}
  html[dir=rtl] .shop .claim-one{padding-inline:8px}
  html[dir=rtl] .actions{flex-wrap:wrap}
 }
+.claim-row,.notify-setting{display:flex;align-items:center;gap:10px}
+.claim-row{height:35px;padding-inline:10px;background:var(--surface);font-size:14px}
+.claim-row+.claim-row{border-top:1px solid var(--line)}
+.claim-row:hover{background:var(--row)}
+.claim-row .logo{width:22px;height:22px;border-radius:6px;font-size:10px}
+.claim-row .logo svg{width:16px;height:16px}
+.claim-row b{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:550}
+.claim-row time{margin-inline-start:auto;flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.claim-row small{color:var(--accent);font-size:11px}
+#more-history,#export-history{color:var(--accent);background:var(--soft);border-radius:8px;padding:7px 11px;font-weight:600}
+#export-history:disabled{opacity:.5}
+#more-history{display:block;margin:10px auto}
+.notify-setting{justify-content:space-between;padding-block:8px 15px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+#tag-filters{margin:4px 0 8px}
+#tag-filters summary{color:var(--accent);cursor:pointer}
+#steam-tags{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:0 14px;padding-block:6px}
+#steam-tags label{min-height:36px;font-size:13px;gap:6px}
+#steam-tags input,.notify-setting input{flex:none}
+#steam-tags span{overflow-wrap:anywhere}
+#copy-verification{color:var(--accent);padding-block:8px}
+@media(max-width:480px){.claim-row{gap:6px;padding-inline:6px}.claim-row time{font-size:11px}.results{gap:5px;flex-wrap:wrap}}

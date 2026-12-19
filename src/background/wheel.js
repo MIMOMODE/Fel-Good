@@ -136,7 +136,7 @@ async function activatePrize(id,entry,code){
  }
  const title=result.title||entry.title;
  const values={lastKey:{title,outcome,time:Date.now()}};
- if(outcome==='activated')values['jeu:Steam:wheel:'+id.slice(8)]={shop:'Steam',title,claimed:Date.now()};
+ if(outcome==='activated')await saveClaim('Steam','wheel:'+id.slice(8),{title,claimed:Date.now()});
  await local.set(values);
  await clearPending(id);
  return true;

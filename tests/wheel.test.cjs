@@ -8,7 +8,7 @@ function fixture(){
  const runtime={onMessage:event(),onInstalled:event(),onStartup:event(),getURL:path=>'chrome-extension://local/'+path};
  const chrome={runtime,storage:{local},permissions:{contains:async()=>true},action:{setBadgeText(){}},alarms:{onAlarm:event()},tabs:{}};
  const ctx=vm.createContext({chrome,importScripts(){},AbortController,AbortSignal,URL,console});
- for(const name of ['config','engine','wheel','allkeyshop','worker','wheels','messages'])vm.runInContext(source(name),ctx);
+ for(const name of ['config','claims','engine','wheel','allkeyshop','worker','wheels','messages'])vm.runInContext(source(name),ctx);
  const store={ready:'ready',verify:'cooldown',prize:{label:'Gala credits'},clicks:0,scans:0,sources:0};
  ctx.background=async(url,task)=>task(async(fn,args)=>{
   if(fn.name==='readRewardsPage'){store.aksChecks=(store.aksChecks||0)+1;return 'locked'}
@@ -17,7 +17,8 @@ function fixture(){
   if(fn.name==='spin'){store.clicks++;return store.prize}
   throw Error(fn.name);
  });
- ctx.scan=async()=>{store.scans++};ctx.sources=async()=>{store.sources++;return []};
+ ctx.scan=async shop=>{store.scans++;return {shop,result:'ok',stage:'discovery',reason:'empty'}};
+ ctx.sources=async()=>{store.sources++;return []};
  const send=(path='src/popup/panel.html')=>new Promise(resolve=>runtime.onMessage.fire('indie-wheel',{url:runtime.getURL(path)},resolve));
  const flush=async()=>Promise.all(vm.runInContext('[...jobs]',ctx));
  return {db,store,ctx,send,flush};

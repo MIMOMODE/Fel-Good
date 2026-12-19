@@ -100,6 +100,7 @@ function claimedLabel(entries){
  if(!dlc)return countLabel(entries.length);
  return [entries.length>dlc?countLabel(entries.length-dlc):'',t('steamDlcAdded',{COUNT:dlc})].filter(Boolean).join(' · ');
 }
+let filteredHistory=[],historyLimit=25;
 function historyList(){
  const q=$('#search').value.toLocaleLowerCase().trim();
  const list=$('#list');list.replaceChildren();
@@ -109,6 +110,9 @@ function historyList(){
   option.textContent=(value==='except-steam'?textFor('except',label):value||textFor('all',label))+' ('+numberFor(found.filter(g=>matchesStore(g,value)).length)+')';
  }
  const games=found.filter(g=>matchesStore(g,selected));
+ filteredHistory=games;
+ $('#export-history').disabled=!games.length;
+ $('#more-history').hidden=games.length<=historyLimit;
  $('#matches').textContent=numberFor(games.length)+' / '+numberFor(saved.length);
  $('#reset-history').hidden=!selected&&!q;
  if(!games.length){
@@ -117,12 +121,15 @@ function historyList(){
   el(empty,'b',saved.length?t('gamesFilterEmpty'):t('empty'));
   el(empty,'p',saved.length?t('clear'):t('welcomeText'));
  }
- for(const g of games){
-  const row=el(list,'div','','entry');
+ const stamp=new Intl.DateTimeFormat(displayLocale(),{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ for(const g of games.slice(0,historyLimit)){
+  const row=el(list,'div','','claim-row');
   logo(row,shops.indexOf(g.shop));
-  const detail=el(row,'div');
-  el(detail,'b',g.title);
-  el(detail,'small',g.shop+(g.dlc?' · DLC':'')+' · '+date(g.claimed)+' · '+time(g.claimed));
+  row.title=g.shop+' · '+g.title;
+  el(row,'span',g.shop,'sr');
+  el(row,'b',g.title).dir='auto';
+  if(g.dlc)el(row,'small','DLC');
+  el(row,'time',stamp.format(g.claimed)).dateTime=new Date(g.claimed).toISOString();
  }
 }
 function tab(history,radar=false,options=false){
@@ -185,7 +192,9 @@ async function render(){
  $('#theme').setAttribute('aria-pressed',data.theme==='light');
  const active=data.enabled??defaults.enabled;
  const oldSaved=saved;
- saved=Object.entries(data).filter(([k])=>k.startsWith('jeu:')).map(([,v])=>v).sort((a,b)=>b.claimed-a.claimed);
+ const history=await readHistory(data);
+ if(id!==renderID)return;
+ saved=history;
  const busy=data.running&&Date.now()-(data.scanStep?.time||data.running)<1200000;
  $('#hours').value=data.hours??6;
  $('#count').textContent=numberFor(saved.length);
@@ -204,7 +213,7 @@ async function render(){
   const session=input.checked?currentSession(data,shop):null;
   const a=rows[i].a;
   a.textContent=session===true?'Connecté ✓':session===false?'Connexion ↗':'Ouvrir ↗';
-  a.href=session===true?storePages[shop]:login[i];
+  a.href=session===false?login[i]:storePages[shop];
   a.classList.toggle('connected',session===true);
   a.setAttribute('aria-label',session===true?'Connecté à '+shop+', ouvrir la boutique':'Ouvrir '+shop);
   if(input.checked){
@@ -251,9 +260,20 @@ $('#hours').onchange=e=>local.set({hours:Number(e.target.value)});
 $('#home').onclick=()=>tab(false);
 $('#history').onclick=()=>tab(true);
 function filterHistory(){
+ historyLimit=25;
  $('#list').scrollTop=0;
  historyList();
 }
+$('#more-history').onclick=()=>{historyLimit+=25;historyList()};
+function downloadText(name,type,content){
+ const url=URL.createObjectURL(new Blob([content],{type}));
+ const link=document.createElement('a');link.download=name;link.href=url;
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+$('#export-history').onclick=()=>{
+ if(filteredHistory.length)downloadText('Fel-Good-'+new Date().toISOString().slice(0,10)+'.csv','text/csv;charset=utf-8',historyCsv(filteredHistory));
+};
 historyStore.onchange=filterHistory;
 $('#search').oninput=filterHistory;
 $('#reset-history').onclick=()=>{
@@ -297,22 +317,22 @@ local.onChanged.addListener(changes=>{
   const added=(newValue??defaults.enabled).filter(shop=>!(oldValue??defaults.enabled).includes(shop));
   if(added.length)void refreshSessions(added);
  }
- if((changes.enabled||changes.loot||changes.extraFeeds||changes.discovery||changes.language||changes.epicCountry||changes['catalog:Epic Games']||changes['Epic Games'])&&!$('#radar').hidden)showSources();
+ if((changes.enabled||changes.loot||changes.extraFeeds||changes.discovery||changes.language||changes.epicCountry||changes.lastEpicCountry||changes['catalog:Epic Games']||changes['Epic Games'])&&!$('#radar').hidden)showSources();
 });
 tab(false);refreshSessions();
 $('#more').onclick=()=>{tab(false,true);showSources();render()};
 async function showSources(){
- const {extraFeeds,loot,discovery,enabled,epicCountry,'catalog:Epic Games':catalog,'Epic Games':epic}=await local.get({epicCountry:null,'catalog:Epic Games':null,'Epic Games':null,extraFeeds:true,loot:false,discovery:null,enabled:defaults.enabled});
+ const {extraFeeds,loot,discovery,enabled,epicCountry,lastEpicCountry,'catalog:Epic Games':catalog,'Epic Games':epic}=await local.get({epicCountry:null,lastEpicCountry:null,'catalog:Epic Games':null,'Epic Games':null,extraFeeds:true,loot:false,discovery:null,enabled:defaults.enabled});
  $('#extended').checked=extraFeeds;
  $('#loot').checked=extraFeeds&&loot;
  $('#loot').disabled=!extraFeeds||pendingInputs.has($('#loot'));
  $('#refresh-feeds').disabled=!extraFeeds;
  const list=$('#leads');list.replaceChildren();
- const country=epicCountryCode(epicCountry)||(catalog&&Date.now()-catalog.time<3600000&&epicCountryCode(catalog.country))||deviceCountry();
+ const country=effectiveEpicCountry({epicCountry,lastEpicCountry});
  const games=extraFeeds&&discovery?discovery.games.filter(g=>enabled.includes(g.shop)&&g.end>Date.now()&&
   (g.shop!=='Epic Games'||country&&g.region===country)):[];
  $('#source-state').textContent=!extraFeeds?t('off'):!discovery?t('waiting'):numberFor(games.length)+' · '+time(discovery.time)+(discovery.failed.length?' · '+t('unavailable')+' '+discovery.failed.join(', '):'');
- const issues=enabled.includes('Epic Games')?epic?.issues||[]:[];
+ const issues=enabled.includes('Epic Games')&&(!catalog?.country||catalog.country===country)?epic?.issues||[]:[];
  for(const g of issues){
   if(!/^[\w-]+$/.test(g.key))continue;
   const item=el(list,'div','','offer');
@@ -376,14 +396,15 @@ async function refreshSessions(requested=shops){
     await local.remove(sessionKey(shop));return;
    }
    let answer=null;
-   if(shop!=='GOG'){
-    const tab=tabs.find(t=>!t.discarded&&storeOf(t.url)===shop);
-    if(tab)answer=await probeTab(shop,tab).catch(()=>null);
-   }
+   const tab=shop!=='GOG'&&tabs.find(t=>!t.discarded&&storeOf(t.url)===shop);
+   if(tab)answer=await probeTab(shop,tab).catch(()=>null);
    if(answer===null&&!tabs.some(t=>storeOf(t.url)===shop)&&snapshot[sessionKey(shop)]?.connected&&started-snapshot[sessionKey(shop)].time<60000)return;
    if(shop==='Steam'&&answer!==true)answer=await checkSteamSession();
    else if(answer===null)answer=await publicHeaderSession(shop);
-   if(epoch===sessionEpoch)await recordSession(shop,answer,started);
+   if(epoch===sessionEpoch){
+    await recordSession(shop,answer,started);
+    if(shop==='Epic Games'&&answer===true)await captureEpicCountry(tab);
+   }
   }catch{/* An unreachable store gives no evidence of logout. */}
  }));
 }

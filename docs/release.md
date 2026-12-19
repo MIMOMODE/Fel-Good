@@ -1,26 +1,27 @@
-## Fel Good 1.2.4
+## Fel Good 1.3.0
 
-### Chrome updater fix
+### Choose games individually
 
-The Chrome ZIP was refreshed under the same version number. If your folder already has the corrected files and Chrome still shows 1.2.3, open `chrome://extensions` and click **Reload** on the Fel Good card once. Keep the same folder and profile.
+Steam can skip games with an AI disclosure, mature content or any of 14 selected tags. Filters are off by default. Skipped games stay in Radar, where you can make an exception for one title. Each claim still needs a matching free offer. Steam DLC requires the base game.
 
-If you installed the first 1.2.4 ZIP, **Update** will report that you are current. To get the fix, back up any local edits, extract the revised Chrome ZIP over your existing installation and reload Fel Good once. Firefox is unchanged.
+### Smaller history
 
-For future updates, Fel Good can now verify a newer release already on disk and reload it without asking you to choose the folder again. The installer still checks the selected folder and protects local edits before writing files.
+History displays one row per game and loads 25 rows at a time. Export CSV includes every match in the current filter. Existing claims migrate automatically. Keep the same browser profile and extension directory. Older releases cannot read compressed records.
 
-### Steam
+### More reliable checks
 
-- Steam can list a discounted base game in a search for free games when a DLC is free. Fel Good now checks the price before trying to claim the game. A confirmed paid listing no longer triggers a warning.
-- A stale sign-in link or a single rejected license request could make a connected account appear signed out. Fel Good now checks the Steam session again before asking you to sign in.
-- Click a Steam warning to see the affected title and the reason. The copyable report includes a reason code and leaves out the title and link. A temporary error while checking a new license triggers another library check without repeating the request.
+- Automatic country detection remembers the last market confirmed by a signed-in Epic tab. Closing the tab no longer changes the catalog. A manual store selection still takes priority.
+- The Epic mobile catalog now accepts larger responses and recognizes released, zero-price Claim offers without an expiry date.
+- Epic gets one reload if the Get button is missing, a separate checkout wait and a bounded retry near expiry. A country restriction stays tied to that market and offer.
+- Steam checks the library before and after claiming. A failed lookup bypasses the claim. An ambiguous submission prompts another ownership check.
+- Optional desktop notifications report confirmed additions or stores that need attention. Repeated unexpected store responses are highlighted in the panel.
+- The last six scan summaries support diagnostics. No account information, game codes or gift links are included in the report.
 
-To refresh an old warning, click **Claim now** on the Steam row after updating. This runs a real collection for Steam only.
+[Steam’s rules](https://store.steampowered.com/agreement/?l=english#4) restrict automation. Turn off Steam in Collect to avoid automated requests.
 
 ### Updating
 
-**Chrome 1.2.2 and later** can use **Update** in Fel Good. If prompted, allow GitHub downloads and select the folder already loaded in Chrome. Back up any local code edits before a manual update.
-
-**Earlier versions** require one manual update. Extract the Chrome ZIP over the current folder and reload Fel Good from `chrome://extensions`. Firefox updates remain manual. This release adds no browser permissions.
+For an unpacked Chrome copy, keep your existing directory and click **Reload** on the Fel Good card in `chrome://extensions` after replacing the files. The notifications permission is optional.
 
 ## Installation
 
@@ -31,4 +32,4 @@ The interface opens in French. Use the sliders button to change languages. Auto-
 
 Use the two browser ZIPs under Assets. The source archives are for developers. SHA256SUMS.txt lists the checksums of the browser packages.
 
-[Installation guide and screenshots](https://github.com/MIMOMODE/Fel-Good#install) · [Guide en français](https://github.com/MIMOMODE/Fel-Good/blob/main/docs/fr.md) · [دليل التثبيت بالعربية](https://github.com/MIMOMODE/Fel-Good/blob/v1.2.4/docs/ar.md)
+[Installation guide and screenshots](https://github.com/MIMOMODE/Fel-Good#install) · [Guide en français](https://github.com/MIMOMODE/Fel-Good/blob/main/docs/fr.md) · [دليل التثبيت بالعربية](https://github.com/MIMOMODE/Fel-Good/blob/main/docs/ar.md)

@@ -23,7 +23,7 @@ const env={URL,AbortSignal,TextDecoder,Response,document:{querySelector,createEl
  alarms:{get:async()=>null}
 }};
 vm.createContext(env);
-vm.runInContext(js('config')+'\n'+js('panel')+'\n;globalThis.steamRow=rows[0]',env);
+vm.runInContext(js('config')+'\n'+js('claims')+'\n'+js('panel')+'\n;globalThis.steamRow=rows[0]',env);
 (async()=>{
  await new Promise(setImmediate);
  await env.render();

@@ -29,6 +29,15 @@ for(const key of primeOptions){
  bindSwitch(input,input.id);
 }
 for(const key of Object.keys(flagStore))bindSwitch($('#'+key),key);
+bindSwitch($('#notify'),'notify');
+const tagControls=Object.entries(steamTags).sort((a,b)=>a[1].localeCompare(b[1])).map(([id,name])=>{
+ const label=el($('#steam-tags'),'label');
+ const title=el(label,'span',name);
+ const input=el(label,'input');
+ input.type='checkbox';
+ input.onchange=()=>local.set({steamSkipTags:tagControls.filter(x=>x.input.checked).map(x=>x.id)});
+ return {input,title,id:Number(id)};
+});
 $('#language').onchange=async e=>{
  await local.set({language:e.target.value});
  await render();
@@ -61,7 +70,7 @@ $('#catalog-refresh').onclick=async()=>{
  catch{toast(t('healthNetwork'))}
  finally{await render()}
 };
-bindUpdates();
+if($('#update'))bindUpdates();
 bindWheels();
 $('#report').onclick=()=>openReport();
 $('#close-report').onclick=()=>$('#diagnostic').close();
@@ -83,7 +92,8 @@ function initLanguage(value){
  $('#history-store').title=t('platformFilterLabel');
  $('#legacyEmail').placeholder=t('legacyEmailPlaceholder');
  const helpPage=language==='ar'?'help-ar.html':'../../docs/LISEZ-MOI.txt';
- $('#collect footer a').href=$('#update-help').href=helpPage;
+ $('#collect footer a').href=helpPage;
+ if($('#update-help'))$('#update-help').href=helpPage;
  $('#history').firstChild.textContent=t('history')+' ';
  $('#search').placeholder=t('search');
  $('#reset-history').textContent=t('clear');
@@ -110,8 +120,7 @@ function initLanguage(value){
 function renderEpicMarket(data,active,busy){
  const select=$('#epicCountry');
  const selected=epicCountryCode(data.epicCountry);
- const last=data['catalog:Epic Games'];
- const auto=(!selected&&last&&Date.now()-last.time<3600000&&epicCountryCode(last.country))||deviceCountry();
+ const auto=automaticEpicCountry(data);
  const key=language+'|'+auto;
  if(select.dataset.options!==key){
   const labels=new Intl.DisplayNames([locale()],{type:'region'});
@@ -125,6 +134,7 @@ function renderEpicMarket(data,active,busy){
 }
 function localizedStatus(text){
  if(language==='fr')return text;
+ if(text==='Session à vérifier')return t('sessionUnknown');
  const mixed=text.match(/^(\d+ à vérifier en boutique) · (.+)$/);
  if(mixed)return localizedStatus(mixed[1])+' · '+localizedStatus(mixed[2]);
  if(text==='Pays de la boutique à vérifier')return t('epicMarketUnknown');
@@ -141,7 +151,7 @@ function localizedStatus(text){
   [/Aucune offre sélectionnée/,'gamesFilterEmpty'],[/Aucune offre/,'gamesEmpty'],[/Déjà/,'gameInLibrary'],
   [/Connexion requise/,'loginLogIn'],[/Prêt/,'ready'],[/Abonnement Prime|Prime existant/,'primeNoMembership'],
   [/Acti.*Prime/,'enable'],[/Autorisation/,'access'],[/Format/,'healthChanged'],[/Accès impossible/,'healthNetwork'],
-  [/exclu/,'filtered'],[/vérifier|Vérification requise/,'healthAction'],[/annulée/,'cancelled'],
+  [/exclu.*filtres/,'filteredGames'],[/exclu/,'filtered'],[/vérifier|Vérification requise/,'healthAction'],[/annulée/,'cancelled'],
   [/en cours/,'claimNowButtonBusy'],[/Désactivée/,'off'],[/Jeux gratuits/,'freeGamesTab'],[/Codes Prime/,'codes']
  ].find(([re])=>re.test(text));
  return (first?formatNumber(first)+' · ':'')+t(pair?.[1]||'waiting')+(pair?.[1]==='enable'?' Prime Gaming':'');
@@ -175,8 +185,12 @@ async function renderControls(data,alarm,busy,active,id){
   input.setAttribute('aria-label',t('enable')+' '+shop);
   a.textContent=input.checked&&signed===true?t('loginLoggedIn')+' ✓':input.checked&&signed===false?t('loginLogIn')+' ↗':t('open')+' ↗';
   a.setAttribute('aria-label',a.textContent+' '+shop);
-  const problems=input.checked&&(status.className==='warn'||data[shop]?.issues?.length||/Abonnement/.test(status.textContent));
-  status.textContent=localizedStatus(status.textContent);
+  const retryAt=data[shop]?.health?.retryAt;
+  const deferred=status.textContent==='Nouvel essai différé'&&Number.isFinite(retryAt);
+  const changed=input.checked&&data[shop]?.health?.changed;
+  const problems=input.checked&&(changed||deferred||status.className==='warn'||data[shop]?.issues?.length||/Abonnement/.test(status.textContent));
+  const retryTime=deferred&&new Date(retryAt).toLocaleString(displayLocale(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  status.textContent=changed?t('healthChanged'):deferred?t('claimDeferred',{TIME:retryTime}):localizedStatus(status.textContent);
   if(problems){
    status.className='warn';
    status.role='button';status.tabIndex=0;
@@ -194,6 +208,13 @@ async function renderControls(data,alarm,busy,active,id){
  }
  renderEpicMarket(data,active,busy);
  const steam=active.includes('Steam');
+ $('#notify').checked=prefs.notify;
+ for(const {id,input,title} of tagControls){
+  title.textContent=t('steamTag'+id);
+  input.checked=prefs.steamSkipTags.includes(id);
+  input.disabled=!steam;
+ }
+ $('#tags-count').textContent=prefs.steamSkipTags.length?'('+formatNumber(prefs.steamSkipTags.length)+')':'';
  $('#steamMinimum').disabled=!steam;
  $('#steamMinimum').value=steam?prefs.steamMinimum??'':'';
  $('#steam-required').textContent=steam?'':'Steam · '+t('off');
@@ -272,7 +293,7 @@ function pendingRow(parent,id,p,code,busy,prefs){
 
 function canClaimOffer(g,prefs,now){
  if(!claimKey(g)||g.upcoming||g.start>now||g.end&&g.end<=now||g.owned||g.unavailable||
-    g.baseMissing||g.libraryUnknown||g.filtered||g.sale&&!prefs.epicSalesOn)return false;
+    g.baseMissing||g.libraryUnknown||g.regionBlocked||g.sale&&!prefs.epicSalesOn)return false;
  if(g.shop==='Prime Gaming')return activeTargets(prefs).includes(g.kind==='internal'?'AmazonGames':g.kind);
  return true;
 }
@@ -281,7 +302,8 @@ function renderCatalog(data,active,busy){
  const shop=sourcesOnly.includes(data.catalogStore)?data.catalogStore:'';
  $('#catalog-store').value=shop;
  $('#catalog-refresh').disabled=!!busy;
- const snapshots=sourcesOnly.filter(s=>active.includes(s)&&(!shop||s===shop)).map(s=>data['catalog:'+s]).filter(Boolean);
+ const snapshots=sourcesOnly.filter(s=>active.includes(s)&&(!shop||s===shop)).map(s=>data['catalog:'+s])
+  .filter(x=>x&&(!x.country||x.country===effectiveEpicCountry(prefs)));
  const now=Date.now();
  const games=snapshots.filter(x=>now-x.time<36*3600000).flatMap(c=>c.rows)
   .filter(g=>(!g.end||g.end>now)&&(!g.mobile||data[g.mobile])&&(!g.dlc||data.steamDlc))
@@ -317,7 +339,8 @@ function renderCatalog(data,active,busy){
    if(g.kind)parts.push(targetNames[g.kind]||'Amazon Games');
    if(Number.isFinite(g.score))parts.push(formatNumber(Math.floor(g.score))+(language==='ar'?'٪':'%'));
    if(g.score==='unavailable')parts.push(t('steamMinRatingLabel')+' · '+t('unavailable'));
-   if(g.filtered)parts.push(t('filtered'));
+   if(g.filtered)parts.push(Object.hasOwn(steamTags,g.filtered)?t('steamTag'+g.filtered):t(['skipMature','skipAI','contentUnknown'].includes(g.filtered)?g.filtered:'filtered'));
+   if(g.regionBlocked)parts.push(t('regionUnavailable'));
    if(g.unavailable&&!g.owned)parts.push(t('unavailable'));
    if(g.owned)parts.push(t(g.shop==='Prime Gaming'?'gameClaimedPrime':'gameInLibrary'));
    el(info,'small',parts.join(' · '),g.owned?'owned':'');
@@ -342,7 +365,7 @@ function issueText(issue){
  if(steamIssueCodes.includes(issue.code))return t(issue.code);
  if(issue.code==='region')return t('epicRegionNotice');
  if(language==='fr')return issue.reason;
- const keys={challenge:'healthEpicGate',consent:'healthAction',button:'healthEpicGetButtonMissing',checkout:'healthUnfinished',tab:'healthNetwork'};
+ const keys={region:'regionUnavailable',challenge:'healthEpicGate',consent:'healthAction',button:'healthEpicGetButtonMissing',checkout:'healthUnfinished',tab:'healthNetwork'};
  return t(keys[issue.code]||'healthUnfinished')+' ('+(issue.code||'Epic')+')';
 }
 // Assemble an allow-listed summary. Never include titles, user data, pages,
@@ -351,7 +374,12 @@ function diagnosticText(data,shop,version){
  const lines=['Fel Good '+version,shop||t('home'),t('freeGamesTab')];
  for(const row of (data.activity||[]).slice(0,6)){
   const states=row.states.filter(s=>stores.includes(s.shop)&&(!shop||s.shop===shop)&&['ok','action','login','network'].includes(s.result));
-  if(states.length)lines.push(new Date(row.started).toISOString()+' · '+states.map(s=>s.shop+' '+s.result).join(', '));
+  if(states.length)lines.push(new Date(row.started).toISOString()+' · '+states.map(s=>{
+   const base=s.shop+' '+s.result;
+   if(!scanStages.includes(s.stage)||!scanReasons.includes(s.reason))return base;
+   const http=Number.isInteger(s.http)&&s.http>=400&&s.http<600?' HTTP '+s.http:'';
+   return base+' ['+s.stage+'/'+s.reason+http+']';
+  }).join(', '));
  }
  if(!shop||shop==='Steam'){
   const reasons=[...new Set((data.Steam?.issues||[]).map(i=>i.code).filter(code=>steamIssueCodes.includes(code)))];
@@ -378,7 +406,10 @@ async function openReport(shop){
  const report=diagnosticText(data,shop,chrome.runtime.getManifest().version);
  $('#problem').textContent=shop||t('reportProblemFooter');
  const text=data[shop]?.text||'';
- const key=shop==='Epic Games'&&(text==='Pays de la boutique à vérifier'||data[shop]?.issues?.some(issue=>issue.code==='region'))?'epicMarketUnknown':
+ const health=data[shop]?.health;
+ const key=health?.stage==='cooldown'?'claimDeferredHelp':health?.reason==='sessionUnknown'?'sessionUnknown':
+  health?.changed||health?.reason==='invalidLibrary'?'healthChangedHelp':
+  shop==='Epic Games'&&(text==='Pays de la boutique à vérifier'||data[shop]?.issues?.some(issue=>issue.code==='region'))?'epicMarketUnknown':
   /impossible/.test(text)?'healthNetworkHelp':/Format/.test(text)?'healthChangedHelp':/Abonnement/.test(text)?'primeNoMembershipTooltip':
    /Connexion/.test(text)?'loginSignedOutTooltip':/Vérification requise/.test(text)&&data.interactiveEpic?'healthCaptchaHelp':'healthUnfinishedHelp';
  const help=$('#problem-help');help.replaceChildren();
@@ -393,6 +424,14 @@ async function openReport(shop){
   }
  }
  $('#preview').textContent=report;
+ const receipt=$('#copy-verification');
+ if(receipt){
+  const value=data.verifiedClaim;
+  receipt.hidden=typeof value!=='string'||!value.startsWith(chrome.runtime.getManifest().version+' ')||
+   !/^\d+\.\d+\.\d+ (steam|epic|gog|indiegala|prime) [0-9a-f]{64}$/.test(value);
+  receipt.textContent=t('pendingCopy')+' · Verified-Claim';
+  receipt.onclick=()=>copyValue(receipt,'Verified-Claim: '+value);
+ }
  $('#copy-report').onclick=()=>copyValue($('#copy-report'),report);
  $('#github').href='https://github.com/MIMOMODE/Fel-Good/issues/new?'+new URLSearchParams({title:'Fel Good · '+(shop||''),body:'\n\n'+report});
  $('#retry-shop').hidden=!shop;

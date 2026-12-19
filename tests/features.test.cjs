@@ -14,12 +14,12 @@ function mock(initial={}){
  }
  const local=storage(initial),session=storage({}),clock=new Map();
  const alarms={onAlarm:event(),get:async k=>clock.get(k),clear:async k=>clock.delete(k),
-  create:async(k,v)=>clock.set(k,{scheduledTime:v.when,...v})};
+  create:async(k,v)=>clock.set(k,{name:k,scheduledTime:v.when,...v})};
  const runtime={onMessage:event(),getURL:x=>'chrome-extension://test/'+x,onStartup:event(),onInstalled:event()};
  const ctx={chrome:{storage:{local,session},tabs:{},action:{setBadgeText(){}},permissions:{contains:async()=>true},alarms,runtime},
   URL,URLSearchParams,Response,AbortSignal,AbortController,TextDecoder,console,setTimeout,clearTimeout,importScripts(){}};
  vm.createContext(ctx);
- for(const n of ['config','epic-region','engine','stores','extras','discovery','silent','wheel','worker','messages'])vm.runInContext(source(n),ctx);
+ for(const n of ['config','claims','epic-region','engine','stores','extras','discovery','silent','wheel','worker','messages'])vm.runInContext(source(n),ctx);
  ctx.sleep=async()=>{};
  return {ctx,db:local.values,secret:session.values,runtime,clock,alarms};
 }
@@ -111,7 +111,7 @@ test('independent Prime routes, validation, Legacy submission and recovery',asyn
  assert(!JSON.stringify(db).includes(key));assert.equal(secret['code:'+id],key);
  c.submitLegacy=async()=>false;await c.retryCodes(id);assert(db[id]);
  c.submitLegacy=async()=>true;await c.retryCodes(id);
- assert(!db[id]);assert(!secret['code:'+id]);assert(db['jeu:Legacy Games:/claims/example-legacy/dp/1']);
+ assert(!db[id]);assert(!secret['code:'+id]);assert((await c.readHistory(db)).some(g=>g.shop==='Legacy Games'&&g.key==='/claims/example-legacy/dp/1'));
 });
 test('wheel ignores old gifts, gated daily, Steam errors stay pending, success clears only its code',async()=>{
  const {ctx:c,db,secret}=mock({enabled:['Steam','IndieGala'],wheel:true,steamKeys:true});
@@ -135,7 +135,7 @@ test('wheel ignores old gifts, gated daily, Steam errors stay pending, success c
  assert.equal(db[id].reason,'pendingReasonSteamRegion');assert(secret['code:'+id]);assert(!db.lastKey);
  ok=true;await c.retryOne(id);
  assert(!db[id]);assert(!secret['code:'+id]);assert.equal(db.lastKey.title,'Gift');
- assert(Object.keys(db).some(k=>k.startsWith('jeu:Steam:wheel:')));
+ assert((await c.readHistory(db)).some(g=>g.shop==='Steam'&&g.key.startsWith('wheel:')));
 });
 test('report preview is allow-listed and translations cover settings, pending states and filters',()=>{
  const {ctx:c}=mock();
@@ -241,7 +241,7 @@ test('Radar rechecks availability and claims only the requested platform, preser
  assert.equal(db['catalog:Epic Games'].rows[0].owned,false);
  assert.equal(db['catalog:Epic Games'].rows[1].owned,true);
  assert.equal(secret['confirmed:Epic Games'].two,expires);
- assert.equal(db['jeu:Epic Games:one'].variant,'android');
+ assert.equal((await c.readHistory(db)).find(g=>g.key==='one').variant,'android');
 });
 test('a stale or ineligible Radar selection never falls back to a different game',async()=>{
  for(const patch of [{key:'gone'},{end:1},{start:Date.now()+60000},{owned:true},{upcoming:true},{bundle:true},{mobile:'ios'},{sale:true},{duplicate:true}]){
@@ -300,4 +300,115 @@ test('Arabic covers all controls, preserves placeholders and restores LTR when s
  c.setDocumentLanguage('en');assert.equal(c.document.documentElement.dir,'ltr');assert.equal(c.countLabel(2),'2 games claimed');
  c.setDocumentLanguage('zh_TW');assert.equal(c.locale(),'zh-TW');
  c.setDocumentLanguage('unknown');assert.equal(c.locale(),'fr');assert.equal(c.document.documentElement.dir,'ltr');
+});
+
+test('Steam content filters use only the requested app, keep skipped games in Radar and allow a single override',async()=>{
+ const {ctx:c,db}=mock({enabled:['Steam'],steamSkipAI:true,steamSkipTags:[1667],steamSkipMature:true});
+ c.discover=async()=>[1,2,3,4,5,6].map(n=>({key:String(n),title:'Title '+n}));
+ c.steamLibrary=async()=>new Set([6]);
+ c.steamDetails=async key=>({steam_appid:Number(key),type:'game',content_descriptors:{ids:key==='3'?[5]:[]}});
+ const reads=[],submitted=[];
+ c.request=async url=>{
+  const key=new URL(url).pathname.split('/')[2];
+  reads.push(key);
+  const tag=key==='2'?1667:9;
+  return new Response('<html lang="en"><div class="apphub_AppName"></div>'+
+   (key==='1'?'<h2>AI Generated Content Disclosure</h2>':'')+
+   '<script>InitAppTagModal( '+(key==='4'?77:key)+', [{"tagid":'+tag+'}], false );</script></html>');
+ };
+ c.claim=async(_,g)=>{submitted.push(g.key);return 'owned'};
+ await c.scan('Steam',[],true,true);
+ assert.deepEqual([...db['catalog:Steam'].rows].map(g=>g.filtered),['skipAI',1667,'skipMature','contentUnknown',false,false]);
+ assert(!reads.includes('6'));assert(!reads.includes('3'));assert(!submitted.length);
+ await c.scan('Steam',[],true,false,{shop:'Steam'});assert.deepEqual(submitted,['5']);
+ await c.scan('Steam',[],true,false,{shop:'Steam',offer:c.claimKey({key:'1'})});
+ assert.deepEqual(submitted,['5','1']);
+ db.steamSkipAI=false;db.steamSkipMature=false;db.steamSkipTags=[];reads.length=0;
+ await c.scan('Steam',[],true);assert.equal(reads.length,0);
+ assert.equal(c.steamTraits('<html lang="fr">apphub_AppName','2'),null);
+});
+test('an Epic reload is restricted to the same product before Get, with a fresh two-minute checkout budget',async()=>{
+ const {ctx:c}=mock();
+ const shop='Epic Games',g={key:'game',url:'https://store.epicgames.com/en-US/p/game',end:Date.now()+86400000};
+ let url=g.url,loads=0,clicks=0,checks=0,ordered=0,world=true,injects=0;
+ c.directClaim=async()=>'fallback';
+ c.chrome.tabs.get=async()=>({url,status:'complete'});
+ c.chrome.tabs.reload=async()=>{loads++;world=false};
+ c.chrome.scripting={executeScript:async()=>{injects++;world=true}};
+ c.background=async(_,task)=>task(async(fn,args)=>{
+  if(fn.name==='readStoreHeader')return true;
+  if(fn.name!=='epicStep')return world;
+  if(args[2]==='start'){if(!loads)return 'wait';clicks++;return {before:2}}
+  assert.equal(args[6].before,2);
+  if(args[2]==='submitted'){if(++checks<58)return 'wait';ordered++;return 'ordered'}
+  return 'claimed';
+ },{tabId:5},async()=>false);
+ assert.equal(await c.claim(shop,g),'claimed');
+ assert.deepEqual([loads,clicks,ordered,injects],[1,1,1,1]);
+ url='https://store.epicgames.com/en-US/p/other';loads=0;
+ assert.equal(await c.claim(shop,g),'redirect');assert.equal(loads,0);
+});
+test('Epic resumes after a human check on the same page and never repeats an ambiguous order',async()=>{
+ const {ctx:c}=mock(),shop='Epic Games',g={key:'a',url:'https://store.epicgames.com/en-US/p/a',end:Date.now()+86400000};
+ c.directClaim=async()=>'fallback';
+ c.chrome.tabs.get=async()=>({url:g.url,status:'complete'});
+ let phases=[],prompts=0;
+ c.background=async(_,task)=>task(async(fn,args)=>{
+  if(fn.name!=='epicStep')return true;
+  phases.push(args[2]);
+  if(phases.length===1)return 'challenge';
+  if(args[2]==='start')return 'submitted';
+  if(args[2]==='submitted')throw Error('lost reply');
+  return 'claimed';
+ },{tabId:5},async()=>{prompts++;return true});
+ assert.equal(await c.claim(shop,g),'claimed');
+ assert.deepEqual(phases,['start','start','submitted','ordered']);assert.equal(prompts,1);
+});
+test('Epic remembers regional blocks for that market and promotion, even for manual retries',async()=>{
+ const shop='Epic Games',g={country:'FR',key:'one',start:10,title:'One',end:Date.now()+2*86400000};
+ const {ctx:c,db}=mock({enabled:[shop]});
+ let attempts=0;
+ c.discover=async()=>[{...g}];c.claim=async()=>{attempts++;return 'region'};
+ await c.scan(shop);await c.scan(shop,[],true);
+ assert.equal(attempts,1);assert(db['catalog:'+shop].rows[0].regionBlocked);
+ g.country='DZ';await c.scan(shop);assert.equal(attempts,2);
+ g.start++;await c.scan(shop);assert.equal(attempts,3);
+});
+test('the Epic retry alarm honors pause, expiry, only due titles and independent recurring plans',async()=>{
+ const shop='Epic Games',now=Date.now(),hour=3600000,g={key:'one',title:'One',end:now+10*hour};
+ const {ctx:c,db,clock,alarms}=mock({enabled:[shop],hours:24,autoClaim:true});
+ c.sources=async()=>[];c.discover=async()=>[{...g},{...g,key:'two'}];
+ const seen=[];
+ c.claim=async(_,item)=>{seen.push(item.key);return item.key==='one'?'button':'confirmation'};
+ await c.schedule();const next=clock.get('prise').when;
+ await c.check();assert.equal(clock.get('prise').when,next);
+ assert(Math.abs(clock.get('epic-retry').when-(now+3*hour))<2000);
+ db.autoClaim=false;await c.schedule();assert(!clock.has('epic-retry'));
+ await alarms.onAlarm.fire({name:'epic-retry'});assert.equal(seen.length,2);
+ db.autoClaim=true;await c.schedule();
+ Object.values(db['attempts:'+shop]).find(a=>a.retry).until=now-1;
+ await alarms.onAlarm.fire({name:'epic-retry'});
+ assert.deepEqual(seen,['one','two','one']);
+ g.end=Date.now()+3600000;await c.check(true);
+ assert(clock.get('epic-retry').when<g.end);
+});
+test('repeated structural errors are distinct from outages, logins, deferred retries and recovered stores',async()=>{
+ const {ctx:c,db}=mock({enabled:['Steam'],notify:true,language:'en'});
+ const messages=[];c.chrome.notifications={create:async(_,options)=>messages.push(options.message)};
+ c.sources=async()=>[];
+ c.discover=async()=>{throw new SyntaxError('secret title')};
+ await c.check();assert(!db.Steam.health.changed);
+ await c.check();assert(db.Steam.health.changed);
+ await c.check();assert.equal(messages.length,2);
+ assert.match(messages[1],/Store changed/);assert(!messages.join('').includes('secret'));
+ c.discover=async()=>[];await c.check();assert(!db.Steam.health.changed);
+ c.discover=async()=>{throw Error('temporary')};
+ for(let i=0;i<8;i++)await c.check();
+ assert.equal(db.activity.length,6);assert(!db.Steam.health.changed);
+ assert.equal(messages.length,3);
+ const time=Date.now();await c.saveClaim('Steam','42',{title:'private',claimed:time});
+ await c.notifyResults(time,[{shop:'Steam',result:'ok'}],db);
+ assert.match(messages.at(-1),/Confirmed claims · 1/);assert(!messages.at(-1).includes('private'));
+ c.chrome.permissions.contains=async()=>false;
+ await c.notifyResults(time,[],db);assert.equal(messages.length,4);
 });

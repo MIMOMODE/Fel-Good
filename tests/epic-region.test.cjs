@@ -16,7 +16,7 @@ function sample(overrides={}){
     session:{get:async()=>session,set:async data=>Object.assign(session,data)}},
    tabs:{query:async q=>{assert.equal(q.url,'https://store.epicgames.com/*');return []},create:async t=>{tabs.push(t);throw Error('Unexpected tab')}}
   }});
- for(const file of ['config','epic-region','engine','stores','extras','discovery','silent','worker'])vm.runInContext(script(file),ctx);
+ for(const file of ['config','claims','epic-region','engine','stores','extras','discovery','silent','worker'])vm.runInContext(script(file),ctx);
  const f={ctx,calls,tabs,prefs,readSmall:ctx.readSmall,weekly:[weekly('weekly')],sales:[weekly('sale',{offerType:'BASE_GAME'})]};
  ctx.request=async url=>{
   const p=new URL(url).searchParams;
@@ -75,13 +75,17 @@ test('signed-in Epic storefront signals win over device settings and are checked
  const other={...resource,name:'https://other.example/graphql?variables='+encodeURIComponent(JSON.stringify({country:'US'}))};
  c.performance.getEntriesByType=()=>[resource,other];
  assert.equal((await c.epicDiscover()).country,'CA');
+ assert.equal(prefs.lastEpicCountry,'CA');
  attributes.isloggedin='false';
- assert.equal((await c.epicDiscover()).country,'DZ');
+ attributes['country-code']='DE';
+ assert.equal((await c.epicDiscover()).country,'CA');
+ delete attributes['country-code'];
  attributes.isloggedin='true';
  c.performance.getEntriesByType=()=>[resource,{...resource,name:'https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?country=BE'}];
- assert.equal((await c.epicDiscover()).country,'DZ');
+ assert.equal((await c.epicDiscover()).country,'CA');
  prefs.epicCountry='ES';
  assert.equal((await c.epicDiscover()).country,'ES');
+ assert.equal(prefs.lastEpicCountry,'CA');
  assert.deepEqual(tabs,[]);
 });
 test('mismatched and regionless hints never create product tabs on a sale outage, even after a region change',async()=>{
@@ -141,4 +145,92 @@ test('only the Epic catalog query can use an existing store session in readSmall
  for(const url of ['https://store.epicgames.com/graphql','https://store.epicgames.com.example.org/graphql','https://www.freesteamgames.now/api/offers'])
   await readSmall(url);
  assert.deepEqual(actual,['include','omit','omit']);
+});
+
+test('authenticated Epic country survives tab closure and a worker restart, then follows the next signed-in country',async()=>{
+ const {ctx:c,prefs}=sample();
+ c.deviceCountry=()=> 'NG';
+ let open=true,region='dz';
+ const tab={id:10,url:'https://store.epicgames.com/en-US/free-games',active:false};
+ c.chrome.tabs.get=async()=>tab;
+ c.chrome.tabs.query=async()=>open?[tab]:[];
+ c.chrome.scripting={executeScript:async({func})=>[{result:func.name==='readStoreHeader'?true:region}]};
+ c.sleep=async()=>{};
+ await c.observeStore(tab);
+ assert.equal(prefs.lastEpicCountry,'DZ');
+ assert.equal(prefs.epicCountry,undefined);
+ open=false;
+ assert.equal((await c.epicDiscover()).country,'DZ');
+ const fresh=sample(JSON.parse(JSON.stringify(prefs)));
+ fresh.ctx.deviceCountry=()=> 'NG';
+ assert.equal((await fresh.ctx.epicDiscover()).country,'DZ');
+ assert.deepEqual(fresh.calls,[['weekly','DZ','DZ'],['sale','DZ'],['android','DZ'],['ios','DZ']]);
+ assert.equal(fresh.ctx.effectiveEpicCountry(fresh.prefs),'DZ');
+ open=true;region='FR';assert.equal((await c.epicDiscover()).country,'FR');
+ open=false;assert.equal(prefs.lastEpicCountry,'FR');
+ assert.equal(await c.eligible('Epic Games',{country:'DZ'}),false);
+ prefs.epicCountry='JP';assert.equal((await c.epicDiscover()).country,'JP');
+ prefs.epicCountry=null;assert.equal((await c.epicDiscover()).country,'FR');
+ assert.equal((await c.rememberEpicCountry('ZZ')),null);assert.equal(prefs.lastEpicCountry,'FR');
+});
+test('no other profile, device fallback, expired catalog or manual country can seed the signed-in market',async()=>{
+ const {ctx:c,prefs}=sample({'catalog:Epic Games':{time:Date.now(),country:'FR'}});
+ c.deviceCountry=()=> 'BR';
+ assert.equal((await c.epicDiscover()).country,'BR');assert.equal(prefs.lastEpicCountry,undefined);
+ prefs.epicCountry='DE';assert.equal((await c.epicDiscover()).country,'DE');
+ assert.equal(prefs.lastEpicCountry,undefined);
+ prefs.epicCountry=null;const tab={url:'https://store.epicgames.com/p/test',id:5};
+ c.chrome.tabs.query=async()=>[tab,{...tab,id:6,active:true}];
+ c.chrome.scripting={executeScript:async({target})=>{
+  if(target.tabId===6)throw Error('closed');
+  return [{result:'JP'}];
+ }};
+ assert.equal((await c.epicDiscover()).country,'JP');
+ c.chrome.tabs.query=async()=>{throw Error('unavailable')};
+ assert.equal((await c.epicDiscover()).country,'JP');
+ prefs.enabled=[];await c.rememberEpicCountry('CA');assert.equal(prefs.lastEpicCountry,'JP');
+ const other=sample();other.ctx.deviceCountry=()=> 'AU';assert.equal((await other.ctx.epicDiscover()).country,'AU');
+});
+test('the Epic mobile reader accepts a 562,365-byte catalog, with separate limits on other feeds and on streamed data',async()=>{
+ const {readSmall}=sample();
+ const home='https://egs-platform-service.store.epicgames.com/api/v2/public/discover/home';
+ const json='{"data":[]}'.padEnd(562365);
+ const read=async(_,opts)=>{assert.equal(opts.credentials,'omit');return new Response(json)};
+ for(const platform of ['android','ios']){
+  const value=await readSmall(home+'?platform='+platform,{},false,read);assert.equal(value.data.length,0);
+ }
+ for(const url of [home+'-other?platform=android','https://www.freesteamgames.now/api/offers','https://example.org/?url='+home+'?']){
+  await assert.rejects(readSmall(url,{},false,read),/Oversize/);
+ }
+ const url=home+'?platform=android';
+ await assert.rejects(readSmall(url,{},false,async()=>new Response('{}',{headers:{'content-length':'2097153'}})),/unavailable/);
+ await assert.rejects(readSmall(url,{},false,async()=>new Response(' '.repeat(2097153),{headers:{'content-length':'100000'}})),/Oversize/);
+});
+test('Android Release with no expiry needs explicit live zero-price evidence and keeps the checkout guard',async()=>{
+ const {ctx:c,prefs}=sample({epicCountry:'DZ'});
+ const current={offerLifecycleState:'Release',purchaseType:'Claim',price:{currencyCode:'USD',decimalPrice:0},purchaseStateEffectiveDate:'2026-12-19T10:14:00Z'};
+ const now=Date.parse('2026-12-19T10:23:00Z');
+ function offers(patch={},content={},time=now){
+  const data={data:[{type:'freeGame',offers:[{content:{mapping:{slug:'android-example'},title:'Sample',systemSpecs:{platform:'android'},purchase:[{...current,...patch}],...content}}]}]};
+  return c.mobileGames(data,'android',time,'DZ');
+ }
+ const [game]=offers();
+ assert.equal(game.mobile,'android');assert.equal(game.end,undefined);assert(game.verifyUntil>now);
+ assert.equal(offers({price:{decimalPrice:'0.00'}}).length,1);
+ for(const price of [null,{},...['',false,'  ',1,'-1','free'].map(decimalPrice=>({decimalPrice}))])assert.equal(offers({price}).length,0);
+ for(const change of [{purchaseStateEffectiveDate:'2099-01-01'},{purchaseStateEffectiveDate:null},{offerLifecycleState:'PrePurchase'},{purchaseType:'Purchase'},{discount:{discountEndDate:'bad'}},{discount:{discountEndDate:'2020-01-01'}}])assert.equal(offers(change).length,0);
+ assert.equal(offers({},{countriesBlacklist:['DZ']}).length,0);
+ assert.equal(offers({},{systemSpecs:{platform:'ios'}}).length,0);
+ const live=offers({purchaseStateEffectiveDate:new Date(Date.now()-1000).toISOString()},{},Date.now())[0];
+ await c.saveCatalog('Epic Games',[live]);
+ assert.equal(prefs['catalog:Epic Games'].rows[0].end,null);
+ assert(!await c.eligible('Epic Games',{...live,verifyUntil:Date.now()-1}));
+ c.directClaim=async()=>'fallback';
+ c.background=async(_,task)=>task(async(fn,args)=>{
+  if(fn.name==='readStoreHeader')return true;
+  if(fn.name==='readEpicStoreCountry')return 'DZ';
+  assert.equal(fn.name,'epicStep');assert.equal(args[1],live.verifyUntil);
+  return 'price';
+ },{},async()=>false);
+ assert.equal(await c.claim('Epic Games',live),'price');
 });

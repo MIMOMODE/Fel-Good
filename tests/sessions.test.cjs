@@ -38,7 +38,7 @@ const context={
  alarms:{get:async()=>null}
  }};
 vm.createContext(context);
-vm.runInContext(read('config')+'\n'+read('panel')+'\n;globalThis.view=rows',context);
+vm.runInContext(read('config')+'\n'+read('claims')+'\n'+read('panel')+'\n;globalThis.view=rows',context);
 (async()=>{
  await new Promise(setImmediate);
  const refresh=async()=>{await context.refreshSessions();await context.render()};

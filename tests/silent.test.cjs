@@ -10,7 +10,7 @@ const ctx={console,URL,URLSearchParams,AbortSignal,importScripts(){},setTimeout:
  tabs:{create:async()=>{created++;throw Error('test tab')},query:async()=>[]},
  permissions:{contains:async()=>true},action:{setBadgeText(){}}}};
 vm.createContext(ctx);
-for(const file of ['config','engine','stores','extras','discovery','silent','worker'])
+for(const file of ['config','claims','epic-region','engine','stores','extras','discovery','silent','worker'])
  vm.runInContext(script(file),ctx);
 const reply=x=>({ok:true,text:async()=>x,json:async()=>x});
 (async()=>{
@@ -23,11 +23,11 @@ const reply=x=>({ok:true,text:async()=>x,json:async()=>x});
  const app={steam_appid:12,type:'game',name:title,price_overview:{discount_percent:100,initial:999,final:0},package_groups:[{subs:[sub]}]};
  const game={title,key:'12',url:'https://store.steampowered.com/app/12/?l=english'};
  ctx.fetch=async (url,init)=>{
-  assert.equal(init.credentials,'include');assert.equal(init.redirect,'error');
+  assert.equal(init.credentials,'include');assert.equal(init.redirect,url.includes('/freelicense/')?'manual':'error');
   if(url.includes('/search/?'))return reply('<div id="account_pulldown"></div>');
   if(url.endsWith('/dynamicstore/userdata/'))return reply({rgOwnedApps:steam?[12]:[]});
   if(url.includes('/api/appdetails'))return reply({12:{data:app}});
-  if(url.includes('/app/12/'))return reply('<div id="account_pulldown"><input name="sessionid" value="test"></div>');
+  if(url.includes('/app/12/'))return reply(require('./steam-fixture.cjs').promotionForm(42));
   if(url.endsWith('/freelicense/addfreelicense/42')){assert.equal(init.method,'POST');writes++;steam=true;return reply({})}
   if(url.endsWith('/giveaway/status'))return reply({isClaimed:gog});
   if(url.endsWith('/giveaway/claim')){writes++;gog=true;return reply('{}')}
@@ -42,7 +42,7 @@ const reply=x=>({ok:true,text:async()=>x,json:async()=>x});
  assert.equal(await ctx.claim('GOG',{title}),'owned');
  await ctx.scan('IndieGala');
  assert(indie&&steam&&gog);assert.equal(created,0);assert.equal(writes,3);
- assert.equal(db['jeu:IndieGala:'+key].title,'Test Game');
+ assert.equal((await ctx.readHistory(db)).find(g=>g.shop==='IndieGala'&&g.key===key).title,'Test Game');
  steam=false;app.price_overview.final=99;
  assert.equal(await ctx.claim('Steam',game),'blocked');
  app.price_overview.final=0;sub.option_text='Trial';

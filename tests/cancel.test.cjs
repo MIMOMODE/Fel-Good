@@ -3,7 +3,7 @@ const vm=require('node:vm'),assert=require('node:assert/strict');
 const db={enabled:['Steam','Epic Games','GOG'],lastCheck:77,intervalPlan:{minutes:60,next:Date.now()+3600000},hours:1};
 const event={addListener(){}};
 let changed,message,closed=0;
-const local={get:async d=>({...d,...db}),set:async d=>Object.assign(db,d),onChanged:{addListener:f=>changed=f}};
+const local={get:async d=>({...d,...db}),set:async d=>Object.assign(db,d),remove:async key=>{delete db[key]},onChanged:{addListener:f=>changed=f}};
 const ctx={URL,AbortController,AbortSignal,setTimeout,clearTimeout,importScripts(){},chrome:{
  storage:{local},action:{setBadgeText(){}},runtime:{onStartup:event,onInstalled:event,onMessage:{addListener:f=>message=f}},
  alarms:{onAlarm:event,get:async()=>({scheduledTime:db.intervalPlan.next,periodInMinutes:60})},

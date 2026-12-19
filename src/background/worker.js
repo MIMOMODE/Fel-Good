@@ -1,5 +1,5 @@
 // Fel Good • GPL-3.0
-importScripts('../config.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','allkeyshop.js','access.js','../update-folder.js','../popup/updates.js','archive.js','install-release.js');
+importScripts('../config.js','../claims.js','../popup/messages.js','verification.js','../epic-region.js','../stores/engine.js','../stores/stores.js','../stores/extras.js','discovery.js','silent.js','wheel.js','allkeyshop.js','access.js','../update-folder.js','../popup/updates.js','archive.js','release-installer.js');
 const local=chrome.storage.local;
 const shops=stores;
 let runId=0,stopping=false,currentShop=null,currentWheel=null,stepController;
@@ -23,11 +23,40 @@ const setting=()=>local.get(defaults);
 // Pending codes are visible only to extension pages during this session.
 chrome.storage.local.setAccessLevel?.({accessLevel:'TRUSTED_CONTEXTS'});
 const enabled=async shop=>(await setting()).enabled.includes(shop)&&!interrupted();
-const status=(shop,text,issues)=>interrupted()?undefined:local.set({[shop]:{text,time:Date.now(),...(issues?.length?{issues}:{})}});
-async function request(url){
- const r=await fetchWithRetry(url,{redirect:"error",cache:'no-store',credentials:'omit',signal:scanTimeout(18000)},undefined,sleep);
- if(!r.ok)throw Error('Catalogue indisponible');
+async function status(shop,text,issues,health){
+ if(interrupted())return;
+ if(health&&['format','invalidLibrary','steamForm','button','frame','checkout'].includes(health.reason)){
+  const {activity}=await local.get({activity:[]});
+  const previous=activity.flatMap(row=>row.states).find(s=>s.shop===shop&&s.stage!=='cooldown'&&s.result!=='network');
+  if(previous?.reason===health.reason)health.changed=true;
+  if(interrupted())return;
+ }
+ await local.set({[shop]:{text,time:Date.now(),...(issues?.length?{issues}:{}),...(health?{health}:{})}});
+ if(health)return {shop,...health};
+}
+function scanHealth(stage,reason,result='ok',http){
+ return {stage,reason,result,...(Number.isInteger(http)&&http>=400&&http<600?{http}:{})};
+}
+function failureStage(code){
+ if(['steamConfirmation','confirmation'].includes(code))return 'confirmation';
+ if(code==='steamSessionMismatch')return 'session';
+ if(code==='steamLibraryUnknown')return 'library';
+ if(['steamForm','steamOffer','steamPageRead','region','button','unverified','balance'].includes(code)||code?.startsWith('price'))return 'eligibility';
+ return 'submission';
+}
+// Only for lookups. Some stores (including GOG) also use GET to grant a license.
+// Bound each attempt separately so a slow first answer cannot exhaust all retries.
+async function storeRead(url,options={},ms=10000){
+ const r=await fetchWithRetry(url,{...options,signal:stepController?.signal},undefined,sleep,()=>scanTimeout(ms));
+ if(!r.ok){
+  const error=new NetworkError('Store lookup failed');
+  if(Number.isInteger(r.status))error.status=r.status;
+  throw error;
+ }
  return r;
+}
+function request(url){
+ return storeRead(url,{redirect:'error',cache:'no-store',credentials:'omit'});
 }
 // One minimized workspace per scan. Never activate a tab in a user's window.
 let workspace=null,windowUnavailable=false;
@@ -217,7 +246,7 @@ async function discover(shop,hints=[]){
   const {lunaHost}=await local.get({lunaHost:null});
   const origin=optional[shop].includes(lunaHost)?'https://'+lunaHost:LUNA_ORIGIN;
   try{
-   const lookup=await fetchPrimeLookup((u,options)=>fetch(u,{...options,cache:'no-store',redirect:'error'}),origin);
+   const lookup=await fetchPrimeLookup((u,options)=>storeRead(u,{...options,cache:'no-store',redirect:'error'}),origin);
    result=primeGames(lookup,origin);
   }catch{
    if(interrupted())return null;
@@ -235,25 +264,28 @@ async function discover(shop,hints=[]){
  if(shop==='Epic Games')return epicDiscover(hints);
  if(shop==='GOG')return gogList(await (await request(GOG_HOMEPAGE_URL)).text());
  const {steamDlc}=await setting();
+ let searchError;
  const [games,dlc]=await Promise.all([
-  steamSearch().catch(()=>null),
-  steamDlc?steamSearch(true).catch(()=>null):[]
+  steamSearch().catch(error=>{searchError=error;return null}),
+  steamDlc?steamSearch(true).catch(error=>{searchError??=error;return null}):[]
  ]);
  let base=games;
- if(!base){
+ if(!base&&![401,403,429].includes(searchError?.status)){
   const started=Date.now();
   const result=await background(STEAM_GAMES_URL,run=>run(steamList)).catch(()=>null);
-  if(!result&&!dlc?.length)throw Error('Steam');
+  if(!result&&!dlc?.length)throw searchError||Error('Steam');
   if(result){
    if(result.login===true)await recordSession(shop,true,started);
    if(result.login===null&&!result.games?.length&&!dlc?.length)throw Error('Session inconnue');
   }
   base=result?.games;
  }
+ if(!base&&!dlc?.length&&searchError)throw searchError;
  const offers=await steamHints([...(base||[]),...(dlc||[])],hints);
  // Process games first so a newly verified license can unlock a DLC in the same scan.
  offers.sort((a,b)=>Number(!!a.dlc)-Number(!!b.dlc));
  offers.failures=[...(!base?['Steam']:[]),...(!dlc?['Steam DLC']:[])];
+ if(offers.failures.length&&searchError?.status)offers.http=searchError.status;
  return offers;
 }
 async function claim(shop,game,library){
@@ -268,39 +300,64 @@ async function claim(shop,game,library){
   if(shop==='Prime Gaming')return run(primeClaim,[game]);
   if(shop==='GOG')return run(gogClaim,[game.title]);
   const epic=shop==='Epic Games';
-  if(epic)await recordSession(shop,await run(readStoreHeader,[shop]));
+  const ownership={};
+  if(epic){
+   const signed=await run(readStoreHeader,[shop]);
+   await recordSession(shop,signed);
+   if(signed===true)await rememberEpicCountry(await run(readEpicStoreCountry).catch(()=>null));
+  }
 
-  let phase='start',framePending=false,priceChecks=0,until=0;
-  for(let i=0;i<(epic?50:12);i++){
+  let phase='start',framePending=false,priceChecks=0,until=0,reloaded=false,challengePolls=0,resumed=false;
+  // Each Epic phase gets its own budget. Never repeat a submitted order.
+  for(let i=0;i<(epic?(phase==='start'?30:60):12);i++){
    if(!await eligible(shop,game))return 'blocked';
    let result;
    try{
-    if(until){
-     if(Date.now()>until)return 'challenge';
+    if(until||reloaded||resumed){
+     if(until&&Date.now()>until)return 'challenge';
+     const current=await chrome.tabs.get(target.tabId);
+     if(!sameProduct(game.url,current.url)||current.pendingUrl&&!sameProduct(game.url,current.pendingUrl))return 'redirect';
+     if(current.status==='loading'||current.pendingUrl){await sleep(2000);continue}
      // A human challenge may reload the same product and reset the isolated world.
      if(!await run(()=>typeof epicStep==='function')){
       await chrome.scripting.executeScript({target,files:['src/config.js','src/stores/engine.js','src/stores/stores.js']});
      }
     }
-    result=epic?await run(epicStep,[game.key,game.end,phase,game.fromFeed===true,game.title,!!game.bundle]):
+    result=epic?await run(epicStep,[game.key,game.end??game.verifyUntil,phase,game.fromFeed===true,game.title,!!game.bundle,ownership]):
       await run(steamStep,[game.key,phase!=='start']);
-    if(!epic&&Number.isSafeInteger(result?.packageId)){
-     phase='submitted';
-     result=await run(addToCartInMainWorld,[result.packageId],'MAIN')?'submitted':'blocked';
+    if(epic&&phase==='start'&&Number.isInteger(result?.before)){
+     ownership.before=result.before;
+     result='submitted';
+    }
+    if(!epic&&result?.rejected){
+     game.http=result.rejected;
+     return 'steamRejected';
     }
    }catch(e){
-    if(until&&Date.now()<until){
+    if(until&&Date.now()<until&&phase==='start'){
      const current=await chrome.tabs.get(target.tabId);
      if(!sameProduct(game.url,current.url))return 'redirect';
-     await sleep(2000);i--;continue;
+     await sleep(2000);continue;
     }
-    if(!epic&&phase!=='start'){await sleep(2000);continue}
+    if(phase!=='start'){
+     // A lost reply must never cause another click on Place Order.
+     if(epic)phase='ordered';
+     await sleep(2000);continue;
+    }
     throw e;
    }
    if(epic&&result==='challenge'&&await handoff()){
     until||=Date.now()+15*60000;
-    if(Date.now()>until)return 'challenge';
+    if(Date.now()>until||++challengePolls>450)return 'challenge';
     await sleep(2000);i--;continue;
+   }
+   if(until&&result!=='challenge'){resumed=true;until=0;i=0}
+   if(epic&&phase==='start'&&result==='wait'&&i>=7&&!resumed&&!reloaded&&chrome.tabs.reload){
+    const current=await chrome.tabs.get(target.tabId);
+    if(!sameProduct(game.url,current.url)||current.pendingUrl)return 'redirect';
+    if(!await eligible(shop,game))return 'blocked';
+    reloaded=true;
+    await chrome.tabs.reload(target.tabId);
    }
    if(epic&&result?.priceIssue){
     if(++priceChecks>=4)return result.priceIssue;
@@ -308,7 +365,10 @@ async function claim(shop,game,library){
    }
    framePending=result==='framePending';
    if(framePending)result='wait';
-   if(['submitted','ordered'].includes(result))phase=result;
+   if(['submitted','ordered'].includes(result)){
+    if(epic&&phase!==result)i=-1;
+    phase=result;
+   }
    else if(result!=='wait')return result;
    await sleep(2000);
   }
@@ -339,15 +399,19 @@ async function saveCatalog(shop,games){
   key:g.key,title:g.title,shop,img:coverURL(g.img),url:g.link||g.url,end:g.end||null,start:g.start||null,
   ...(g.bundle?{bundle:true}:{}),...(g.sale?{sale:true}:{}),...(available&&!available.has(claimKey(g))?{unavailable:true}:{}),
   ...(g.dlc?{dlc:true,baseMissing:!!g.baseMissing}:{}),...(g.libraryUnknown?{libraryUnknown:true}:{}),
+  ...(g.regionBlocked?{regionBlocked:true}:{}),
   upcoming:!!g.upcoming,mobile:g.mobile||null,owned:!!g.owned,kind:g.kind||null,score:g.score,filtered:g.filtered||false
  }));
  await local.set({['catalog:'+shop]:{time:Date.now(),rows,failures:games.failures||[],...(shop==='Epic Games'?{country:games.country||null}:{})}});
 }
 async function eligible(shop,g){
  const prefs=await setting();
- if(interrupted()||!prefs.enabled.includes(shop)||g.upcoming||g.start>Date.now()||g.end&&g.end<=Date.now())return false;
+ if(interrupted()||!prefs.enabled.includes(shop)||g.upcoming||g.start>Date.now()||g.end&&g.end<=Date.now()||g.verifyUntil<=Date.now())return false;
  if(shop==='Steam')return !g.dlc||prefs.steamDlc===true;
- if(shop==='Epic Games')return (!g.country||!prefs.epicCountry||g.country===prefs.epicCountry)&&(!g.sale||prefs.epicSalesOn)&&(!g.mobile||prefs[g.mobile]);
+ if(shop==='Epic Games'){
+  const market=epicCountryCode(prefs.epicCountry)||epicCountryCode(prefs.lastEpicCountry);
+  return (!g.country||!market||g.country===market)&&(!g.sale||prefs.epicSalesOn)&&(!g.mobile||prefs[g.mobile]);
+ }
  if(shop!=='Prime Gaming')return true;
  const t=g.kind==='internal'?'AmazonGames':g.kind;
  if(!activeTargets(prefs).includes(t))return false;
@@ -363,29 +427,72 @@ const offerId=g=>offerVariant(g)?offerVariant(g)+':'+g.key:g.key;
 async function markPreviousClaims(shop,games){
  const after='recheckAfter:'+shop;
  const prefix='jeu:'+shop+':';
- const saved=await local.get([after,...games.map(g=>prefix+g.key)]);
+ const saved=await local.get([after,historyKey(shop),...games.map(g=>prefix+g.key)]);
+ const entries=await claimRows(saved,shop);
  for(const g of games){
-  const entry=saved[prefix+g.key];
-  if(!g.upcoming&&entry?.shop===shop&&entry.claimed>(saved[after]||0)&&(entry.variant||'')===offerVariant(g))g.owned=true;
+  if(!g.upcoming&&entries.some(([key,,stamp,variant])=>key===String(g.key)&&stamp>(saved[after]||0)&&(variant||'')===offerVariant(g)))g.owned=true;
  }
 }
-async function prepareSteamCatalog(games,listOnly){
+// Persist failed attempts across service worker restarts. A deliberate claim
+// can bypass this timer, but still goes through ownership and price checks.
+const attemptId=g=>JSON.stringify([claimKey(g),g.country||'',g.start||0]);
+async function claimAttempts(shop,manual){
+ const key='attempts:'+shop;
+ const stored=(await local.get({[key]:{}}))[key];
+ const now=Date.now(),day=86400000;
+ const epic=shop==='Epic Games';
+ const active=Object.fromEntries(Object.entries(stored).filter(([,a])=>a?.until>now&&(a.until<=now+day||epic&&a.reason==='region'&&a.until===a.end)));
+ const id=attemptId;
+ const save=()=>local.set({[key]:active});
+ if(Object.keys(active).length!==Object.keys(stored).length)await save();
+ return {
+  region:g=>epic&&active[id(g)]?.reason==='region'&&active[id(g)].end===(g.end||0),
+  get(g){
+   const saved=active[id(g)];
+   return !manual&&saved?.until>Date.now()&&(saved.end===undefined||saved.end===(g.end||0))?saved:null;
+  },
+  async begin(g){
+   active[id(g)]={until:Math.min(Date.now()+day,g.end||Infinity)};
+   await save();
+  },
+  async finish(g,outcome){
+   const k=id(g);
+   if(!active[k])return;
+   if(['owned','claimed','missing-base','login','steamPageRead','steamLibraryUnknown'].includes(outcome)||outcome?.redeem)delete active[k];
+   else if(epic&&outcome==='region')active[k]={reason:outcome,end:g.end||0,until:g.end||Date.now()+day};
+   else if(epic&&outcome==='button'&&g.end>Date.now()+30*60000&&g.end<=Date.now()+2*day){
+    // Only retry before Get. Leave uncertain orders, login and challenges to the user.
+    const wait=Math.min(3*3600000,Math.floor((g.end-Date.now())/2));
+    active[k]={reason:outcome,end:g.end,until:Math.min(Date.now()+day,Math.max(g.end-day,Date.now()+wait)),retry:true};
+   }
+   else if(scanReasons.includes(outcome))active[k].reason=outcome;
+   else if(shop==='Steam'&&outcome==='blocked')active[k].reason='steamOffer';
+   else return;
+   await save();
+  }
+ };
+}
+async function prepareSteamCatalog(games,listOnly,attempts,probe,offer){
  const started=Date.now();
- const library=await steamLibrary();
- if(library!==null)await recordSession('Steam',!!library,started);
+ const library=await steamLibrary(probe);
+ await recordSession('Steam',library===null?null:!!library,started);
  for(let i=games.length-1;i>=0;i--){
   if(interrupted())break;
   const game=games[i];
   game.owned=!!library&&library.has(Number(game.key));
   game.libraryUnknown=!library;
-  if(!library||game.owned||!await eligible('Steam',game))continue;
-  const app=await steamDetails(game.key).catch(()=>null);
+  if(!library||game.owned||offer&&claimKey(game)!==offer||attempts?.get(game)||!await eligible('Steam',game))continue;
+  const app=await steamDetails(game.key).catch(error=>{
+   if(error?.status)game.http=error.status;
+   return null;
+  });
   if(steamPaidOffer(app,game)){
    games.splice(i,1);
    continue;
   }
   // Reuse this response within the scan. saveCatalog only stores display fields.
   game.steamInfo=app;
+  if(!game.dlc&&!game.http&&claimKey(game)!==offer)game.filtered=await steamFilter(game,await setting());
   if(listOnly&&game.dlc){
    const base=steamBaseId(app,game.key);
    if(base)game.baseMissing=!library.has(base);
@@ -394,26 +501,36 @@ async function prepareSteamCatalog(games,listOnly){
  return library;
 }
 async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
+ const due=Array.isArray(selection?.offer)?selection.offer:null;
  const windowsOnly=selection?.shop==='Microsoft';
  const offer=selection?.offer;
- const report=(...args)=>status(selection?.shop||shop,...args);
+ const targetShop=selection?.shop||shop;
+ const progress=text=>status(targetShop,text);
+ const report=(text,health,issues)=>status(targetShop,text,issues,health);
+ const signedOut=()=>report('Connexion requise',scanHealth('session','signedOut','login'));
+ const noAccess=()=>report('Autorisation requise',scanHealth('eligibility','permission','action'));
+ const probe={};
+ const noLibrary=()=>report('Vérification de la bibliothèque impossible',
+  scanHealth('library',probe.reason||'unreachable',probe.reason==='invalidLibrary'||probe.reason==='sessionUnknown'?'action':'network',probe.http));
  if(windowsOnly){
-  if(!await enabled('Prime Gaming'))return report('Activez aussi Prime Gaming');
-  if(!await enabled('Microsoft')||!await chrome.permissions.contains(accessFor('Microsoft')))return report('Autorisation requise');
+  if(!await enabled('Prime Gaming'))return report('Activez aussi Prime Gaming',scanHealth('eligibility','filtered'));
+  if(!await enabled('Microsoft')||!await chrome.permissions.contains(accessFor('Microsoft')))return noAccess();
   // Microsoft is a redemption destination. Its games originate in Prime.
   shop='Prime Gaming';
  }
- if(optional[shop]&&!await chrome.permissions.contains(accessFor(shop)))return report('Autorisation requise');
+ if(optional[shop]&&!await chrome.permissions.contains(accessFor(shop)))return noAccess();
  if(shop==='Microsoft'){await verifyStoreHeader(shop);return}
- if(!listOnly)await report('Recherche en cours…');
+ if(!listOnly)await progress('Recherche en cours…');
  if(windowsOnly)await retryCodes(null,'Microsoft');
  const games=await discover(shop,hints);
  if(games==='no-prime'){
-  await saveCatalog(shop,[]);return report('Abonnement Prime requis');
+  await saveCatalog(shop,[]);return report('Abonnement Prime requis',scanHealth('eligibility','membership','action'));
  }
- if(!games){await saveCatalog(shop,[]);await recordSession(shop,false);return report('Connexion requise')}
+ if(!games){await saveCatalog(shop,[]);await recordSession(shop,false);return signedOut()}
+ const recent=listOnly&&shop!=='Epic Games'?null:await claimAttempts(shop,force||!!selection&&!due);
  let library;
- if(shop==='Steam'&&games.length)library=await prepareSteamCatalog(games,listOnly);
+ if(shop==='Steam'&&games.length)library=await prepareSteamCatalog(games,listOnly,recent,probe,offer);
+ if(shop==='Epic Games')for(const game of games)game.regionBlocked=recent.region(game);
  const cacheKey='confirmed:'+shop;
  const cache=shop==='Steam'||shop==='Prime Gaming'?null:chrome.storage.session;
  const prior=cache&&(!force||selection||usesClaimHistory(shop))?(await cache.get(cacheKey))[cacheKey]||{}:{};
@@ -422,27 +539,27 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
   if(prior[offerId(row)]>Date.now())row.owned=true;
  }
  await saveCatalog(shop,games);
- if(games.countryMissing)return report('Pays de la boutique à vérifier');
+ if(games.countryMissing)return report('Pays de la boutique à vérifier',scanHealth('eligibility','region','action'));
  if(listOnly)return;
- if(library===false)return report('Connexion requise');
- if(library===null)return report('Vérification de la bibliothèque impossible');
+ if(library===false)return signedOut();
+ if(library===null)return noLibrary();
  if(!games.length){
-  if(shop==='Steam'&&games.failures?.length)return report('Accès impossible · nouvel essai prévu');
+  if(shop==='Steam'&&games.failures?.length)return report('Accès impossible · nouvel essai prévu',scanHealth('discovery','incomplete','network',games.http));
   if(shop==='Steam'&&library===undefined&&currentSession(await local.get('steamSession'),shop)===false){
    const started=Date.now();
    const signed=await checkSteamSession(scanTimeout(7500));
    await recordSession(shop,signed,started);
-   if(signed===false)return report('Connexion requise');
+   if(signed===false)return signedOut();
   }
   if(shop==='Epic Games')await verifyStoreHeader(shop);
-  return report('Aucune offre détectée');
+  return report('Aucune offre détectée',scanHealth('discovery','empty'));
  }
  // Filter only the claim loop. Keep other offers and confirmed ownership.
- const candidates=offer?games.filter(g=>claimKey(g)===offer):
+ const candidates=due?games.filter(g=>due.includes(attemptId(g))):offer?games.filter(g=>claimKey(g)===offer):
   windowsOnly?games.filter(g=>g.kind==='Windows'):games;
- if(offer&&candidates.length!==1)return report('Aucune offre sélectionnée');
+ if(offer&&(due?!candidates.length:candidates.length!==1))return report('Aucune offre sélectionnée',scanHealth('eligibility','filtered'));
  const confirmed=selection?{...prior}:{},issues=[];
- let added=0,dlcAdded=0,missingBase=0,failed=0,unverified=0,skipped=0,attempts=0;
+ let added=0,dlcAdded=0,missingBase=0,failed=0,unverified=0,skipped=0,attempts=0,retryAt=Infinity;
  for(const g of candidates){
   if(!await enabled(shop)||windowsOnly&&!await enabled('Microsoft'))return;
   if(!await eligible(shop,g))continue;
@@ -451,42 +568,55 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
   const confirmation=offerId(g);
   if(g.owned||catalogRow.owned){
    catalogRow.owned=true;
+   await recent.finish(g,'owned');
    if(prior[confirmation]>Date.now())confirmed[confirmation]=prior[confirmation];
    continue;
   }
-  await report('Vérification · '+g.title);
-  if(shop==='Steam'&&!g.dlc){
-   const {steamMinimum}=await setting();
-   if(Number.isInteger(steamMinimum)&&steamMinimum>0){
-    try{
-     g.score=await steamScore(g.key);
-     if(g.score===null||g.score<steamMinimum){skipped++;g.filtered=true;continue}
-    }catch{
-     // A lookup outage is not a negative review verdict.
-     g.score='unavailable';
-    }
-   }
+  if(g.regionBlocked){
+   issues.push({title:displayTitle(g),key:g.key,url:g.url,code:'region',reason:epicReasons.region});
+   continue;
   }
+  const earlier=recent.get(g);
+  if(earlier){
+   retryAt=Math.min(retryAt,earlier.until);
+   if(shop==='Steam'&&steamIssueCodes.includes(earlier.reason))
+    issues.push({title:displayTitle(g),key:g.key,url:g.url,code:earlier.reason,deferred:true});
+   continue;
+  }
+  if(shop==='Steam'&&g.http){
+   issues.push({title:displayTitle(g),key:g.key,url:g.url,code:'steamPageRead',http:g.http});
+   continue;
+  }
+  await progress('Vérification · '+g.title);
+  if(shop==='Steam'&&g.filtered&&!offer){skipped++;continue}
   if(!await eligible(shop,g))continue;
+  await recent.begin(g);
   let outcome;
   try{outcome=await claim(shop,g,library)}catch{outcome='tab'}
-  if(outcome==='missing-base'){catalogRow.baseMissing=true;missingBase++;continue}
+  if(interrupted())return;
   if(shop==='Steam'&&outcome==='login'){
    // A single product page or rejected request cannot sign the whole store out.
    const started=Date.now();
-   const fresh=await steamLibrary();
-   if(fresh===null)return report('Vérification de la bibliothèque impossible');
+   const fresh=await steamLibrary(probe);
+   if(fresh===null){
+    await recent.finish(g,'steamLibraryUnknown');
+    await recordSession(shop,null,started);
+    return noLibrary();
+   }
    await recordSession(shop,!!fresh,started);
-   if(!fresh)return report('Connexion requise');
+   if(!fresh)return signedOut();
    library=fresh;
    outcome=fresh.has(Number(g.key))?'owned':'steamSessionMismatch';
   }
+  await recent.finish(g,outcome);
+  if(outcome==='missing-base'){catalogRow.baseMissing=true;missingBase++;continue}
   if(shop==='Steam'&&!['claimed','owned'].includes(outcome)){
    const code=outcome==='tab'?'steamTab':steamIssueCodes.includes(outcome)?outcome:'steamOffer';
-   issues.push({title:displayTitle(g),key:g.key,url:g.url,code});
+   issues.push({title:displayTitle(g),key:g.key,url:g.url,code,http:g.http});
    continue;
   }
   if(shop==='Epic Games'&&!['claimed','owned','login'].includes(outcome)){
+   if(outcome==='region')catalogRow.regionBlocked=true;
    issues.push({title:displayTitle(g),key:g.key,url:g.url,code:outcome,reason:epicReasons[outcome]||'Ajout non confirmé'});
    if(outcome==='challenge')break;
    continue;
@@ -502,10 +632,10 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
    continue;
   }
   if(outcome==='unverified'){unverified++;continue}
-  if(outcome==='challenge')return report('Vérification requise en boutique');
+  if(outcome==='challenge')return report('Vérification requise en boutique',scanHealth('submission','challenge','action'));
   if(outcome==='login'){
    await recordSession(shop,false);
-   return report('Connexion requise');
+   return signedOut();
   }
   if(outcome==='claimed'||outcome==='owned'){
    await recordSession(shop,true);
@@ -514,9 +644,9 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
    if(cache)confirmed[confirmation]=Math.min(g.end||Infinity,Date.now()+12*hour);
   }
   if(outcome==='claimed'){
-   const id='jeu:'+shop+':'+g.key;
    const variant=offerVariant(g);
-   await local.set({[id]:{shop,title:displayTitle(g),claimed:Date.now(),...(g.dlc?{dlc:true}:{}),...(variant?{variant}:{})}});
+   await saveClaim(shop,g.key,{title:displayTitle(g),claimed:Date.now(),dlc:g.dlc,variant});
+   if(typeof recordVerification==='function')await recordVerification(shop).catch(()=>{});
    if(g.dlc)dlcAdded++;
    added++;
   }else if(!['owned','unverified'].includes(outcome))failed++;
@@ -525,14 +655,21 @@ async function scan(shop,hints=[],force=false,listOnly=false,selection=null){
  if(cache)await cache.set({[cacheKey]:confirmed});
  const count=added-dlcAdded;
  const result=[count===1?'1 jeu ajouté':count?count+' jeux ajoutés':'',dlcAdded?'DLC ajoutés · '+dlcAdded:''].filter(Boolean).join(' · ');
- if(shop==='Steam'&&issues.length)return report(issues.length+' à vérifier en boutique'+(added?' · '+result:''),issues);
- if(issues.length)return report((added?added+' ajouté(s) · ':'')+issues.length+' à vérifier · Radar ↗',issues);
- if(issues.length===0&&!failed&&!added&&!unverified){
-  if(!attempts)return report('Aucune offre sélectionnée');
-  if(missingBase)return report('Jeu de base manquant');
-  if(skipped)return report(skipped+' exclu(s) par note');
+ const issue=issues.find(i=>!i.deferred);
+ if(issue){
+  const health=scanHealth(failureStage(issue.code),issue.code,issue.code==='steamPageRead'?'network':'action',issue.http);
+  const text=shop==='Steam'?issues.length+' à vérifier en boutique'+(added?' · '+result:''):
+   (added?added+' ajouté(s) · ':'')+issues.length+' à vérifier · Radar ↗';
+  return report(text,health,issues);
  }
- await report(failed?failed+' à vérifier en boutique':added?result:unverified?'Offres à vérifier dans Radar':'Déjà dans la bibliothèque');
+ if(failed)return report(failed+' à vérifier en boutique',scanHealth('submission','blocked','action'));
+ if(unverified)return report('Offres à vérifier dans Radar',scanHealth('eligibility','unverified','action'));
+ if(added)return report(result,scanHealth('confirmation','claimed'),issues);
+ if(Number.isFinite(retryAt))return report('Nouvel essai différé',{...scanHealth('cooldown','deferred','action'),retryAt},issues);
+ if(!attempts)return report('Aucune offre sélectionnée',scanHealth('eligibility','filtered'));
+ if(missingBase)return report('Jeu de base manquant',scanHealth('eligibility','missingBase'));
+ if(skipped)return report(skipped+' exclu(s) par filtres',scanHealth('eligibility','filtered'));
+ return report('Déjà dans la bibliothèque',scanHealth('library','owned'));
 }
 let busy=false,resetting=false,installing=false;
 const jobs=new Set();
@@ -566,6 +703,7 @@ async function runScan(force,listOnly,only,wheelOnly,offer){
    if(prefs.wheel&&active.includes('IndieGala'))steps.push({shop:'IndieGala',wheel:'wheel'});
    if(prefs.aksSpin&&(!only||only==='Allkeyshop'))steps.push({shop:'Allkeyshop',wheel:'aksSpin'});
   }
+  const states=[];
   let index=0;
   for(const [position,step] of steps.entries()){
    const settings=await setting();
@@ -584,12 +722,20 @@ async function runScan(force,listOnly,only,wheelOnly,offer){
     else if(wheel==='aksSpin')await checkAllkeyshop();
     else{
      if(!listOnly&&!selection&&shop==='Prime Gaming'&&await enabled(shop)&&await chrome.permissions.contains(accessFor(shop)))await retryCodes();
-     if(await enabled(shop))await scan(shop,hints,force,listOnly,selection);
+     if(await enabled(shop)){
+      const state=await scan(shop,hints,force,listOnly,selection);
+      if(state?.result&&!interrupted())states.push(state);
+     }
     }
    }catch(error){
     if(wheel==='wheel')await wheelStatus('unknown');
     else if(wheel==='aksSpin')await saveRewardsStatus('unknown',Date.now());
-    else await status(shop,error?.name==='StoreChangedError'?'Format de boutique à vérifier':'Accès impossible · nouvel essai prévu');
+    else{
+     const changed=['StoreChangedError','SyntaxError'].includes(error?.name);
+     const health=scanHealth('discovery',changed?'format':'unreachable',changed?'action':'network',error?.status);
+     const state=await status(shop,changed?'Format de boutique à vérifier':'Accès impossible · nouvel essai prévu',null,health);
+     if(state)states.push(state);
+    }
    }
    if(interrupted()&&!wheel){
     await local.set({[shop]:{text:stopping?'Collecte annulée':'Vérification ignorée',time:Date.now()}});
@@ -597,15 +743,11 @@ async function runScan(force,listOnly,only,wheelOnly,offer){
    currentShop=null;currentWheel=null;
   }
   runId=0;
-  if(!stopping&&!listOnly&&!wheelOnly){
-   const snapshot=await local.get({...defaults,...Object.fromEntries(queue.map(shop=>[shop,null])),activity:[]});
-   const states=queue.filter(shop=>shop!=='Microsoft').map(shop=>{
-    const message=snapshot[shop]?.text||'';
-    const result=/impossible/.test(message)?'network':/Connexion/.test(message)?'login':
-      /requi|vérifier/.test(message)?'action':'ok';
-    return {shop,result};
-   });
-   await local.set({activity:[{started,manual:!!force,states},...snapshot.activity].slice(0,15)});
+  if(!stopping&&!listOnly&&!wheelOnly&&states.length){
+   const snapshot=await local.get({...defaults,language:'fr',activity:[]});
+   await local.set({activity:[{started,manual:!!force,states},...snapshot.activity].slice(0,6)});
+   if(snapshot.notify)await notifyResults(started,states,snapshot).catch(()=>{});
+   if(states.some(s=>s.shop==='Epic Games'))await planEpicRetry().catch(()=>{});
    if(!selection){
     if(snapshot.autoClaim&&snapshot.hours!==0&&states.length&&states.every(x=>x.result==='network'))
      await chrome.alarms.create?.('offline',{delayInMinutes:15});
@@ -620,6 +762,20 @@ async function runScan(force,listOnly,only,wheelOnly,offer){
   finally{busy=false;currentShop=null;currentWheel=null;runId=0;stepController=null;stopping=false}
  }
 }
+async function notifyResults(started,states,prefs){
+ if(!chrome.notifications?.create||!await chrome.permissions.contains(accessFor('Notifications')))return;
+ const failed=states.filter(s=>s.result!=='ok'&&s.stage!=='cooldown'&&!prefs.activity.some(row=>
+  row.started>started-6*3600000&&row.states.some(old=>old.shop===s.shop&&old.reason===s.reason&&!!old.changed===!!s.changed)));
+ const data=await local.get(historyStores.map(historyKey));
+ const added=(await readHistory(data)).filter(g=>g.claimed>=started).length;
+ if(!added&&!failed.length)return;
+ const words=translations[prefs.language]||translations.fr;
+ const message=[added?words.confirmedClaims+' · '+added:'',...failed.map(s=>s.shop+' · '+(s.changed?words.healthChanged:words.needsAttention))].filter(Boolean).join('\n');
+ await chrome.notifications.create('fel-good',{type:'basic',title:'Fel Good',iconUrl:chrome.runtime.getURL('assets/icone.png'),message});
+}
+chrome.notifications?.onClicked?.addListener(id=>{
+ if(id==='fel-good')void chrome.tabs.create({url:chrome.runtime.getURL('src/popup/panel.html')});
+});
 async function updateBadge(){
  const data=await local.get(null);
  const warning=(data.wheel&&data.wheelIssue&&data.enabled?.includes('IndieGala'))||Object.keys(data).some(k=>k.startsWith('attente:'))||(data.enabled??defaults.enabled).some(s=>{
@@ -629,7 +785,7 @@ async function updateBadge(){
    if(!connected)return true;
    if(text==='Connexion requise')return false;
   }
-  return /Connexion|vérifier|impossible|requis/.test(text);
+  return data[s]?.health?data[s].health.result!=='ok'||!!data[s].issues?.length:/Connexion|vérifier|impossible|requis/.test(text);
  });
  await chrome.action.setBadgeText({text:warning?'!':''});
  return warning;
@@ -642,7 +798,20 @@ function schedule(){
  scheduling=work.catch(()=>{});
  return work;
 }
+// An independent alarm keeps an expiring promotion from waiting for a daily
+// scan. It only covers a missing Get button and never changes the main plan.
+async function planEpicRetry(){
+ const key='attempts:Epic Games';
+ const prefs=await local.get({...defaults,[key]:{}});
+ const ready=prefs.autoClaim&&prefs.hours!==0&&prefs.enabled.includes('Epic Games');
+ const now=Date.now();
+ const next=ready?Math.min(...Object.values(prefs[key]).filter(a=>a?.retry&&a.end>now).map(a=>a.until)):Infinity;
+ if(Number.isFinite(next)){
+  await chrome.alarms.create('epic-retry',{when:Math.max(next,now+60000)});
+ }else if((await chrome.alarms.get('epic-retry'))?.name==='epic-retry')await chrome.alarms.clear('epic-retry');
+}
 async function ensureAlarm(){
+ await planEpicRetry();
  const {hours,enabled,aksSpin,checkOnStartup,intervalPlan,autoClaim,dailyHour}=await local.get({...defaults,intervalPlan:null});
  const current=await chrome.alarms.get('prise');
  const hasTasks=enabled.length>0||aksSpin;
@@ -701,6 +870,7 @@ async function automaticCheck(){
  return check();
 }
 chrome.runtime.onStartup.addListener(async()=>{
+ await track(migrateHistory()).catch(()=>{});
  const plan=await schedule();
  if(!plan.active)return;
  const {firstAt}=await local.get({firstAt:null});
@@ -708,6 +878,7 @@ chrome.runtime.onStartup.addListener(async()=>{
  else if(firstAt||plan.checkOnStartup||plan.overdue)await automaticCheck();
 });
 chrome.runtime.onInstalled.addListener(async({reason})=>{
+ if(reason==='update')await track(migrateHistory()).catch(()=>{});
  await local.remove('noTabs');
  if(reason==='install'){
   const firstAt=Date.now()+30*60000;
@@ -719,6 +890,21 @@ chrome.runtime.onInstalled.addListener(async({reason})=>{
  else if(plan.active&&plan.overdue)await automaticCheck();
 });
 chrome.alarms.onAlarm.addListener(async alarm=>{
+ if(alarm.name==='epic-retry'){
+  if(resetting)return;
+  const key='attempts:Epic Games';
+  const prefs=await local.get({...defaults,[key]:{}});
+  if(!prefs.autoClaim||prefs.hours===0||!prefs.enabled.includes('Epic Games'))return;
+  if(busy||installing){await planEpicRetry();return}
+  const due=Object.entries(prefs[key]).filter(([,a])=>a?.retry&&a.until<=Date.now()&&a.end>Date.now());
+  if(!due.length){await planEpicRetry();return}
+  // One automatic scan for the due offers. No checkout or login override.
+  for(const [id] of due)delete prefs[key][id];
+  await local.set({[key]:prefs[key]});
+  await check(false,false,'Epic Games',false,due.map(([id])=>id));
+  await planEpicRetry();
+  return;
+ }
  if(!['prise','premiereConnexion','offline'].includes(alarm.name))return;
  const plan=await schedule();
  if(plan.active&&(alarm.name!=='prise'||(await setting()).hours!==0))await automaticCheck();
@@ -733,9 +919,11 @@ async function resetData(){
    stepController?.abort();
   }
   // Let in-flight confirmations and discovery finish before clearing their writes.
-  await Promise.allSettled([...jobs,scheduling]);
+  await Promise.allSettled([...jobs,scheduling,historyQueue]);
+  historyCache.clear();
   await chrome.alarms.clear('premiereConnexion');
   await chrome.alarms.clear('prise');
+  await chrome.alarms.clear('epic-retry');
   await chrome.alarms.clear('offline');
   if(typeof updateFolder==='function')await updateFolder(null).catch(()=>{});
   await chrome.storage.session.clear();
@@ -814,6 +1002,8 @@ chrome.storage.local.onChanged.addListener(c=>{
  if(c.epicCountry){
   if(currentShop==='Epic Games')stepController?.abort();
   void chrome.storage.session?.remove('confirmed:Epic Games');
+  void local.remove('attempts:Epic Games');
+  void chrome.alarms.clear('epic-retry');
  }
  if(currentWheel&&c[currentWheel]&&!c[currentWheel].newValue)stepController.abort();
  if(currentShop&&currentShop!=='Allkeyshop'&&c.enabled&&!(c.enabled.newValue??defaults.enabled).includes(currentShop))stepController.abort();
@@ -825,8 +1015,10 @@ chrome.storage.local.onChanged.addListener(c=>{
   const signedOut=c[sessionKey(shop)]?.newValue?.connected===false;
   const disabled=c.enabled&&!(c.enabled.newValue??defaults.enabled).includes(shop);
   if(usesClaimHistory(shop)&&(signedOut||disabled))void local.set({['recheckAfter:'+shop]:Date.now()});
-  if(signedOut||disabled)
+  if(signedOut||disabled){
+   void local.remove('attempts:'+shop);
    void chrome.storage.session?.remove('confirmed:'+shop);
+  }
  }
 });
 
@@ -948,7 +1140,7 @@ async function redeemPending(id,entry,code){
  if(!ok)return false;
  if(target!=='Legacy')await recordSession(target,true);
  const shop=target==='Legacy'?'Legacy Games':target;
- await local.set({['jeu:'+shop+':'+id.slice(8)]:{title,shop,claimed:Date.now()}});
+ await saveClaim(shop,id.slice(8),{title,claimed:Date.now()});
  await clearPending(id);
  return true;
 }
@@ -1001,6 +1193,7 @@ async function observeStore(tab){
   }
   if(typeof answer==='boolean'){
    await recordSession(shop,answer,started);
+   if(shop==='Epic Games'&&answer&&!await captureEpicCountry(current))continue;
    if(answer||shop==='Steam'||shop==='IndieGala')return;
   }
  }
@@ -1008,7 +1201,10 @@ async function observeStore(tab){
 chrome.tabs.onUpdated?.addListener((id,change,tab)=>{
  if(workTabs.has(id)||resetting||installing||change.status!=='complete'||!tab.url)return;
  if(isRewardsPage(tab.url))void track(observeRewards(tab)).catch(()=>{});
- else if(tab.active&&storeOf(tab.url))void track(observeStore(tab)).catch(()=>{});
+ else{
+  const shop=storeOf(tab.url);
+  if(shop&&(tab.active||shop==='Epic Games'))void track(observeStore(tab)).catch(()=>{});
+ }
 });
 
 // Check client-rendered stores during an enabled scan even without a game/code.

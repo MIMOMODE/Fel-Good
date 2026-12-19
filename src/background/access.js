@@ -6,7 +6,7 @@ function queueAccess(task){
  accessQueue=job.catch(()=>{});
  return track(job);
 }
-const controls=[...stores,...Object.keys(flagStore),...primeOptions.map(k=>'prime-'+k),'loot','radar','aksSpin'];
+const controls=[...stores,...Object.keys(flagStore),...primeOptions.map(k=>'prime-'+k),'loot','radar','aksSpin','notify'];
 const accessPrefs=()=>local.get({...defaults,loot:false,extraFeeds:true});
 function switchedOn(key,prefs){
  if(stores.includes(key))return prefs.enabled.includes(key);
@@ -95,14 +95,14 @@ async function changeSwitch({toggle:key,on,id}){
 }
 
 function changedGroups(event){
- return Object.keys(optional).filter(group=>accessFor(group).origins.some(origin=>event.origins?.includes(origin)));
+ return permissionGroups.filter(group=>Object.entries(accessFor(group)).some(([kind,items])=>items.some(item=>event[kind]?.includes(item))));
 }
 chrome.permissions.onAdded.addListener(grant=>{
  for(const group of changedGroups(grant))void queueAccess(()=>completeAccess(group));
 });
 // Covers an existing grant or a grant delivered before the session write.
 chrome.storage.session.onChanged.addListener(changes=>{
- for(const group of Object.keys(optional)){
+ for(const group of permissionGroups){
   if(changes['access:'+group]?.newValue)void queueAccess(()=>completeAccess(group));
  }
 });
